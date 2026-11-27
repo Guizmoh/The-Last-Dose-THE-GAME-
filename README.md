@@ -103,3 +103,41 @@ projectiles*.
 Fichier unique HTML/JS/Canvas 2D (~1 Mo). Les assets pixel art sont des atlas
 WebP encodés en base64 dans le fichier ; les icônes ajoutées après coup sont
 dessinées en ASCII via `pxSprite()`.
+
+## Éditeur de niveau
+
+Ouvrir les réglages (⚙️) → **Bac à sable** → *Ouvrir l'éditeur de niveau*.
+Échap pour sortir.
+
+### Onglet « Salle »
+
+| Action | Comment |
+|---|---|
+| Choisir le décor | boutons *Hôpital A/B*, *Carrefour*, *Rue large*, *Rue longue* |
+| Poser un prop | choisir *Props*, cliquer une vignette, cliquer dans la salle |
+| Garer une voiture dans le sens de la rue | activer *Pivoté* avant de la poser |
+| Poser un ennemi | choisir *Ennemis*, choisir le type, cliquer |
+| Déplacer | glisser l'élément |
+| Effacer | clic droit dessus, ou *Annuler le dernier* |
+| Bouger les murs | choisir *Murs*, tirer les poignées blanches |
+| Essayer | *Tester* — la partie démarre dans cette salle |
+
+*Enregistrer* ajoute la salle à la bibliothèque (gardée dans le navigateur).
+*Exporter* met tout le JSON dans la zone de texte et dans le presse-papier ;
+*Importer* le relit.
+
+### Onglet « Étage »
+
+Une grille 9×7 : clic pour poser ou enlever une salle, clic droit pour changer
+son type (combat, départ, boss, trésor, boutique, défi, mini-boss). Les salles
+adjacentes se relient automatiquement. *Jouer cet étage* lance une partie
+dessus.
+
+### Réutiliser ses créations en partie
+
+Deux interrupteurs dans le bac à sable :
+
+- **Mes salles en jeu** : les salles de combat piochent dans la bibliothèque
+  au lieu des plans intégrés (props *et* placement des ennemis).
+- **Mon étage en jeu** : la génération procédurale est remplacée par le plan
+  dessiné dans l'onglet Étage.
