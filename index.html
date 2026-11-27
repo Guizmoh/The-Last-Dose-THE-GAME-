@@ -22,6 +22,14 @@ canvas{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%
 .seg button,.btns button{flex:1;padding:9px 4px;border-radius:8px;border:1px solid #54425c;background:#241c2b;color:#e8dcc4;font:inherit;font-size:13px}
 .seg button.on{background:#ffe9a8;color:#1a1420}
 .btns{margin-top:18px}
+.grid{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.grid button{flex:0 0 auto;padding:6px 9px;border-radius:7px;border:1px solid #54425c;background:#241c2b;color:#e8dcc4;font:inherit;font-size:12px;cursor:pointer}
+.grid button:hover{background:#352a40}
+.grid button.on{background:#ffe9a8;color:#1a1420;border-color:#ffe9a8}
+.grid button.danger{border-color:#8a3340;color:#ffb3bd}
+#tbody{border-top:1px dashed #54425c;margin-top:18px;padding-top:6px}
+#tbody h3{color:#ff9aa6}
+.hint{font-size:11px;color:#8f8272;margin:4px 0 0}
 #cp{width:100%;height:80px;margin-top:8px;display:none;background:#0e0b12;color:#e8dcc4;border:1px solid #54425c;font:11px monospace;box-sizing:border-box}
 #rot{position:absolute;left:0;right:0;bottom:10px;display:none;justify-content:center;color:#e8dcc4;font:13px Tahoma,Verdana,sans-serif;letter-spacing:.02em;text-align:center;padding:0 20px;pointer-events:none;opacity:.8}
 </style>
@@ -33,6 +41,7 @@ canvas{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%
   <h2>Réglages du ressenti</h2>
   <p>Le jeu est en pause. Tes réglages sont gardés.</p>
   <div id="pbody"></div>
+  <div id="tbody"></div>
   <div class="btns"><button id="bReset">Réinitialiser</button><button id="bCopy">Copier</button><button id="bClose">Jouer</button></div>
   <textarea id="cp" readonly></textarea>
 </div>
@@ -56,7 +65,7 @@ addEventListener('resize',resize);resize();
 const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* ---------- RÉGLAGES (game feel) ---------- */
-const DEF={speed:250,accel:13,friction:17,rate:5.1,tearSpeed:430,range:.6,inherit:.85,tearSize:1,aim:'4',kb:140,shake:0,hitstop:1,kick:.5,fx:1,glow:1,enemySpeed:1,density:1,bulletSpeed:1,focus:0,showHit:1};
+const DEF={speed:250,accel:13,friction:17,rate:5.1,tearSpeed:430,range:.6,inherit:.85,tearSize:1,aim:'4',kb:140,shake:0,hitstop:1,kick:.5,fx:1,glow:1,dmgX:1,god:0,enemySpeed:1,density:1,bulletSpeed:1,focus:0,showHit:1};
 let T=Object.assign({},DEF);
 try{Object.assign(T,JSON.parse(localStorage.getItem('larmes-T')||'{}'));}catch(e){}
 function saveT(){try{localStorage.setItem('larmes-T',JSON.stringify(T));}catch(e){}}
@@ -115,7 +124,93 @@ function buildPanel(){
 }
 buildPanel();
 let paused=false;
+/* ---------- BAC A SABLE ----------
+   Construit a l'ouverture du panneau : a ce moment-la tout le jeu est defini
+   (buildPanel(), lui, tourne avant WEAPONS et ITEMS).                      */
+const tbody=document.getElementById('tbody');
+function buildTest(){
+  tbody.innerHTML='';
+  const H=t=>{const h=document.createElement('h3');h.textContent=t;tbody.appendChild(h);};
+  const P1=t=>{const q=document.createElement('p');q.className='hint';q.textContent=t;tbody.appendChild(q);};
+  const G=()=>{const d=document.createElement('div');d.className='grid';tbody.appendChild(d);return d;};
+  const B=(g,t,fn,cls)=>{const b=document.createElement('button');b.textContent=t;if(cls)b.className=cls;b.onclick=fn;g.appendChild(b);return b;};
+  const SLD=(k,lab,mn,mx,st,dec)=>{
+    const row=document.createElement('div');row.className='row';
+    row.innerHTML='<label><span></span><b></b></label><input type="range">';
+    row.querySelector('span').textContent=lab;
+    const inp=row.querySelector('input'),val=row.querySelector('b');
+    inp.min=mn;inp.max=mx;inp.step=st;inp.value=T[k];
+    const show=()=>{val.textContent=(+T[k]).toFixed(dec);};show();
+    inp.oninput=()=>{T[k]=+inp.value;show();saveT();};
+    tbody.appendChild(row);
+  };
+  const live=()=>state==='play'&&P&&stats;
+
+  H('Bac à sable');
+  P1('Pour tout essayer sans refaire une partie. Ces réglages sont gardés.');
+
+  H('Aller à un niveau');
+  {const g=G();LEVELS.forEach((L,i)=>B(g,(i+1)+' · '+L.name,()=>{
+      if(state!=='play')startGame();
+      startFloor(i);setPanel(false);}));
+   const g2=G();
+   B(g2,'Mini-boss',()=>{if(state!=='play')startGame();startFloor(floorL,'-mini');setPanel(false);});
+   B(g2,'Boss',()=>{if(state!=='play')startGame();startFloor(floorL,'-boss');setPanel(false);});
+   B(g2,'Relancer une partie',()=>{startGame();setPanel(false);});}
+
+  H('Armes');
+  {const g=G();
+   for(const k in WEAPONS){if(k==='larmes')continue;
+     const b=B(g,WEAPONS[k].n+(has(k)?' ×'+has(k):''),()=>{
+       if(!live())return;P.arms[k]=(P.arms[k]||0)+1;P.weapon=k;checkSyn();buildTest();});
+     if(has(k))b.className='on';}
+   const g2=G();
+   B(g2,'Toutes les armes',()=>{if(!live())return;for(const k in WEAPONS){if(k!=='larmes')P.arms[k]=(P.arms[k]||0)+1;}checkSyn();buildTest();});
+   B(g2,'Vider les armes',()=>{if(!live())return;P.arms={};P.weapon='larmes';synOn=[];buildTest();},'danger');}
+
+  H('Objets');
+  {const g=G();ITEMS.forEach((it,i)=>{
+     const b=B(g,it.n,()=>{if(!live())return;it.f(stats);owned.push(i);takeDose(it.dose);setTimeout(checkSyn,30);buildTest();});
+     if(owned.includes(i))b.className='on';});}
+
+  H('Pilules');
+  {const g=G();for(const k in PILLS)B(g,PILLS[k].n,()=>{if(!live())return;PILLS[k].f();});}
+
+  H('Puissance');
+  SLD('dmgX','Multiplicateur de dégâts',.25,10,.25,2);
+  {const g=G();
+   B(g,'Dose 0',()=>{if(live())stats.dose=0;});
+   B(g,'Dose 50',()=>{if(live())stats.dose=50;});
+   B(g,'Dose 99',()=>{if(live())stats.dose=99;});
+   B(g,'Tolérance 0',()=>{if(live())stats.tol=0;});
+   const g2=G();
+   B(g2,'+1 cœur max',()=>{if(live()){stats.maxHp+=2;P.hp+=2;}});
+   B(g2,'Soin complet',()=>{if(live())P.hp=stats.maxHp;});
+   B(g2,'Perdre un demi-cœur',()=>{if(live())P.hp=Math.max(1,P.hp-1);});}
+  {const g=G();
+   const b=B(g,'Invincible : '+(T.god?'oui':'non'),()=>{T.god=T.god?0:1;saveT();buildTest();});
+   if(T.god)b.className='on';}
+
+  H('Salle');
+  {const g=G();
+   B(g,'Tuer tout',()=>{if(!live())return;for(const e of enemies.slice())killEnemy(e);spawnQ=[];});
+   B(g,'Ouvrir les portes',()=>{if(live())doorsOpen=true;});
+   B(g,'Poser un objet',()=>{if(live())newItem(R.cx,R.cy-40);});
+   B(g,'Poser une arme',()=>{if(live())newWeapon(R.cx+70,R.cy-40);});
+   B(g,'Poser des pilules',()=>{if(live()){dropPill(R.cx-70,R.cy+40);dropPill(R.cx-30,R.cy+40);}});}
+
+  H('Faire apparaître un ennemi');
+  {const g=G();const L=LEVELS[floorL]||LEVELS[0],pool=[];
+   for(const wv of L.w)for(let i=0;i<wv.length;i+=2)if(!pool.includes(wv[i]))pool.push(wv[i]);
+   for(const t of pool)B(g,t,()=>{if(!live())return;
+     let x,y,k=0;do{x=rnd(R.x+50,R.r-50);y=rnd(R.y+50,R.b-50);k++;}while(Math.hypot(x-P.x,y-P.y)<180&&k<30);
+     enemies.push(mk(t,x,y));});
+   const g2=G();
+   for(const t of['bloom','wallgun','mine','swirl','crab','ghost','centi'])
+     B(g2,t,()=>{if(!live())return;enemies.push(mk(t,rnd(R.x+60,R.r-60),rnd(R.y+60,R.b-60)));});}
+}
 function setPanel(open){
+  if(open)buildTest();
   paused=open;panel.classList.toggle('open',open);cp.style.display='none';
   touch.l=null;touch.r=null;mouse.down=false;for(const k in keys)keys[k]=false;
 }
@@ -338,7 +433,7 @@ function aggr(){return stats&&stats.dose>=50?1.15:1;}
 // densite effective : le reglage joueur, amplifie par la profondeur de l'etage
 function dns(){return T.density*(1+(floorL||0)*.14);}
 function mood(){if(!stats||stats.dose===undefined)return'normal';if(stats.od>0)return'od';if(stats.euph>0)return'euph';return'normal';}
-function eff(){const m=mood(),t=tier();let dmg=(stats.rageT>0?1.5:1)*[1,1,1.2,1.5][t]*(m==='euph'?1.25:1)*(m==='od'?2:1)*(m==='manque'?1.15:1);
+function eff(){const m=mood(),t=tier();let dmg=T.dmgX*(stats.rageT>0?1.5:1)*[1,1,1.2,1.5][t]*(m==='euph'?1.25:1)*(m==='od'?2:1)*(m==='manque'?1.15:1);
   if(stats.unstable)dmg*=1+(stats.maxHp-P.hp)/stats.maxHp;
   return{dmg,rate:(t===3?1.2:1)*(m==='od'?1.5:1),spd:(m==='euph'?1.1:1)*(m==='od'?1.15:1)};}
 let endT=0;
@@ -986,6 +1081,7 @@ function fan(x,y,ang,n,spread,spd,k){n=Math.max(1,Math.round(n*Math.sqrt(dns()))
 function aimAt(x,y){const h=hb();return Math.atan2(h.y-y,h.x-x);}
 function clearBullets(x,y,rad){for(let i=eproj.length-1;i>=0;i--){const b=eproj[i];if(rad<0||Math.hypot(b.x-x,b.y-y)<rad){burst(b.x,b.y,3,'#e7c6ff',60,.25,2);eproj.splice(i,1);}}}
 function hurt(dmg,sx,sy){
+  if(T.god)return;
   if(P.inv>0||state!=='play')return;
   P.hp-=dmg;P.inv=1.4;{const h=hb();clearBullets(h.x,h.y,150);}flashRed=.4;shake=Math.max(shake,11);hitstop=.08;
   const dx=P.x-sx,dy=P.y-sy,d=Math.hypot(dx,dy)||1;
