@@ -141,3 +141,40 @@ Deux interrupteurs dans le bac à sable :
   au lieu des plans intégrés (props *et* placement des ennemis).
 - **Mon étage en jeu** : la génération procédurale est remplacée par le plan
   dessiné dans l'onglet Étage.
+
+### Hitbox
+
+Deux affichages, même code de dessin :
+
+- **Dans l'éditeur** : bouton *Hitbox* dans la rangée « À poser ».
+- **En jeu** : bac à sable → *Afficher les hitbox*.
+
+| Couleur | Ce que c'est |
+|---|---|
+| Jaune plein | obstacle : bloque le joueur et les projectiles |
+| Bleu pointillé | décor traversable |
+| Rouge | zone de contact d'un ennemi |
+| Vert | projectile du joueur |
+| Violet | projectile ennemi |
+| Blanc | ta hitbox réelle — 4 px, 24 px au-dessus de tes pieds |
+| Cadre cyan | limites praticables de la salle |
+
+### Importer ses propres assets
+
+Éditeur → **Importer mes assets**. PNG ou WebP ; les bords transparents sont
+rognés, l'image est réduite (décor en 480×320, prop ≤ 72 px, ennemi ≤ 40 px)
+et convertie en WebP gardé dans le navigateur.
+
+- **Un décor** devient un fond de salle sélectionnable, avec ses propres murs
+  réglables (outil *Murs*, puis *Enregistrer* pour les garder).
+- **Un prop** rejoint la palette. Bascule *Obstacle* / *Décor* pour décider
+  s'il bloque.
+- **Un ennemi** devient un vrai type jouable : nom, PV, vitesse et
+  comportement (parmi les dix du jeu) éditables en ligne. Il apparaît dans la
+  liste des ennemis de l'éditeur et se comporte comme les autres en partie.
+
+*Exporter* inclut les assets importés dans le JSON ; *Charger un fichier* lit
+un `.json` depuis le disque, puis *Importer* l'applique.
+
+La mémoire du navigateur est limitée (quelques Mo) : si elle est pleine, un
+message le dit — exporte puis supprime des assets.
