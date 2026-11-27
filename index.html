@@ -558,7 +558,7 @@ function updGen(e,dt,d,nx,ny){
 const DECAL={toxi:'#8a2a2a',dog:'#5a3a1a',fly:'#efe8dc',gaper:'#8a2a2a',spitter:'#d9822b',charger:'#dfe9ee',police:'#1f2f5a',nurse:'#e8d6d6',dealer:'#4d5446',double:'#e9f0f2'};
 
 let wares=[],pills=[],pops=[],zones=[],rains=[],witem=null,lobs=[],stuck=[],clouds=[],corpses=[],P,stats,enemies,tears,eproj,parts,spawnQ,roomNum,doorsOpen,wave,waveDelay,item,banner,shake=0,hitstop=0,flashRed=0,flashWhite=0,time=0,fade=0,deathT=0,owned=[],hintT=0;
-let fc,dc,dctx,props=[],fxs=[],loaded=false;
+let fc,dc,dctx,curFG=null,props=[],fxs=[],loaded=false;
 fc=document.createElement('canvas');fc.width=BW;fc.height=BH;
 dc=document.createElement('canvas');dc.width=BW;dc.height=BH;dctx=dc.getContext('2d');
 dctx.setTransform(1/PX,0,0,1/PX,0,0);dctx.imageSmoothingEnabled=false;
@@ -764,19 +764,15 @@ function drawProp(p){
   if(p.obst)return;
   {const hz=p.k.endsWith('|h'),b=hz?p.k.slice(0,-2):p.k,r=SPA.r[b];
    if(r){const dx=Math.round((p.x-p.w/2)/2)*2,dy=Math.round((p.y-p.h)/2)*2;
-     // ce qui depasse au-dessus du trottoir est masque par la facade
-     const clip=room&&room.st&&dy<R.y;
-     if(clip){ctx.save();ctx.beginPath();ctx.rect(0,R.y,W,H-R.y);ctx.clip();}
      if(hz)ctx.drawImage(spRot(b),dx,dy,p.w,p.h);
      else ctx.drawImage(SPI,r[0],r[1],r[2],r[3],dx,dy,p.w,p.h);
-     if(clip)ctx.restore();
      return;}}
   if(p.k==='plant'){ctx.drawImage(PLI,Math.round((p.x-p.w/2)/2)*2,Math.round((p.y-p.h)/2)*2,p.w,p.h);return;}
   const r=RM.hp.props[p.k].r;ctx.drawImage(HPI,r[0],r[1],r[2],r[3],Math.round((p.x-p.w/2)/2)*2,Math.round((p.y-p.h)/2)*2,p.w,p.h);
 }
 const DOORR={t:{x:422,y:17,w:117,h:103},b:{x:422,y:560,w:117,h:62},l:{x:50,y:292,w:42,h:96},r:{x:868,y:292,w:42,h:96}};
 function buildRoomGfx(){
-  if(cur&&cur.gfx){fc=cur.gfx.fc;dc=cur.gfx.dc;dctx=cur.gfx.dctx;return;}
+  if(cur&&cur.gfx){fc=cur.gfx.fc;dc=cur.gfx.dc;dctx=cur.gfx.dctx;curFG=cur.gfx.fg||null;return;}
   fc=document.createElement('canvas');fc.width=BW;fc.height=BH;
   const g=fc.getContext('2d');g.setTransform(1/PX,0,0,1/PX,0,0);g.imageSmoothingEnabled=false;
   g.fillStyle='#0b0909';g.fillRect(0,0,W,H);
@@ -812,7 +808,15 @@ function buildRoomGfx(){
   for(let i=0,n=3+Math.floor(Math.random()*4);i<n;i++)stain(Math.floor(Math.random()*4),rnd(R.x+40,R.r-40),rnd(R.y+40,R.b-40),rnd(0,6.28),rnd(.4,.8),.55);
   {const vg=g.createRadialGradient(R.cx,R.cy,170,R.cx,R.cy,560);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.45)');g.fillStyle=vg;g.fillRect(0,0,W,H);}
   if(!room.st&&Math.random()<.4){const ex=RM.hp.props.exit.r,sd=pick(Object.keys(cur?cur.n:{t:1}).filter(k=>k==='t')||['t']);if(sd)g.drawImage(HPI,ex[0],ex[1],ex[2],ex[3],R.cx+70,18,ex[2]*PX,ex[3]*PX);}
-  if(cur)cur.gfx={fc,dc,dctx};
+  let fg=null;
+  if(room.st&&room.fgY){
+    const y0=Math.round(room.fgY/PX);
+    fg=document.createElement('canvas');fg.width=BW;fg.height=BH;
+    const gf=fg.getContext('2d');gf.imageSmoothingEnabled=false;
+    gf.drawImage(fc,0,y0,BW,BH-y0,0,y0,BW,BH-y0);
+  }
+  curFG=fg;
+  if(cur)cur.gfx={fc,dc,dctx,fg};
 }
 // taches de sang : 0 petite, 1 grosse, 2 traînée, 3 flaque
 function stain(i,x,y,ang,sc,al=.9){
@@ -1934,10 +1938,11 @@ const ROOMS=RM.rooms.map(r=>Object.assign({},r,{im:loadImg(r.img)}));
 const RUE0=ROOMS.length;
 for(const src of[RUE_CARREFOUR,RUE_LARGE,RUE_LONGUE])ROOMS.push({
   im:loadImg(src),st:1,
-  R:{x:48,r:912,y:170,b:476},
-  dT:[420,50,540,170],dB:[420,476,540,590],
-  doorR:{t:{x:420,y:52,w:120,h:116},b:{x:420,y:478,w:120,h:110},
-         l:{x:34,y:283,w:48,h:80},r:{x:918,y:283,w:48,h:80}}});
+  R:{x:48,r:912,y:170,b:498},
+  fgY:478,                       // au-dela, le decor repasse devant les personnages
+  dT:[420,50,540,170],dB:[420,498,540,590],
+  doorR:{t:{x:420,y:52,w:120,h:116},b:{x:420,y:500,w:120,h:90},
+         l:{x:34,y:294,w:48,h:80},r:{x:918,y:294,w:48,h:80}}});
 // rotation 90 deg d'un prop de rue (voitures le long du trottoir)
 LEVELS[0].arts=[RUE0,RUE0+1,RUE0+2];   // resolu ici : ROOMS n'existe pas encore au moment de LEVELS
 const SROT={};
@@ -2238,6 +2243,8 @@ function render(){
   list.push({y:P.y+P.r,f:drawPlayer});
   list.sort((a,b)=>a.y-b.y);for(const o of list)o.f();
   for(const c of corpses)drawEn(c.S[Math.min(c.S.length-1,Math.floor(c.t/.16))],c.x,c.y,c.flip);
+  // le bas du decor repasse devant : on marche derriere le muret
+  if(curFG)ctx.drawImage(curFG,0,0,W,H);
   for(const z of zones){const a=Math.min(1,z.t*3,(z.d-z.t)*2)*(.25+Math.sin(z.t*6)*.08);ctx.fillStyle='rgba(80,220,120,'+a+')';ctx.beginPath();ctx.ellipse(z.x,z.y,z.r,z.r*.6,0,0,6.3);ctx.fill();
     ctx.strokeStyle='rgba(140,255,170,'+(a*2)+')';ctx.lineWidth=2;ctx.stroke();}
   for(const r of rains){if(r.t<0)continue;const p=r.t/r.d;ctx.strokeStyle='rgba(255,60,60,'+(.3+p*.6)+')';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(r.x,r.y,8+(1-p)*18,(8+(1-p)*18)*.5,0,0,6.3);ctx.stroke();
