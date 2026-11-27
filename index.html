@@ -657,38 +657,43 @@ function tplChapel(v){const o=[];
    chaussee 215-430, trottoir bas 430-476. On laisse libres le couloir
    vertical x 420-540 et le couloir horizontal y 263-383 (les portes).   */
 function tplRueParked(v){const o=[];
-  for(const x of[120,262,660,802])o.push([v.car+'|h',x,286]);
-  for(const x of[150,300,648,806])o.push([v.car2+'|h',x,428]);
-  o.push(['trashcan',86,212],['hydrant',200,212],['bench',322,212],['bin',648,212],['mailbox',762,212],['bush_a',878,212]);
-  o.push(['dumpster',112,474],['garbagebag',168,474],['planter',342,474],['bench',622,474],['trashcan',878,474]);
-  o.push(['manhole',250,360],['grate',700,250]);
+  // une voiture en haut, une en bas, hors des couloirs de porte,
+  // avec du passage de chaque cote (43 px au nord, 51 px au sud)
+  o.push([v.car+'|h',230,280]);
+  o.push([v.car2+'|h',700,428]);
+  o.push(['trashcan',96,214],['hydrant',320,214],['bin',640,214],['mailbox',874,214]);
+  o.push(['dumpster',120,474],['planter',352,474],['bench',636,474],['trashcan',880,474]);
+  o.push(['manhole',250,360],['grate',700,250],['pebbles',540,392]);
   return o;}
 function tplRueChantier(v){const o=[];
-  o.push(['barrier_work',198,300],['barrier_work',300,300],['barrier_work',662,300],['barrier_work',764,300]);
-  o.push(['cone',148,346],['cone',352,346],['cone',618,346],['cone',822,346]);
-  o.push(['sandbags',240,402],['sandbags',700,402]);
-  o.push(['block_a',118,258],['block_b',842,258]);
-  o.push(['crate',88,474],['crate',132,474],['barrel',320,474],['barrel',640,474]);
-  o.push([v.car+'|h',700,428],['debris',300,250],['rubble',560,390],['pebbles',420,400]);
+  o.push(['barrier_work',210,300],['barrier_work',760,300]);
+  o.push(['cone',148,348],['cone',330,348],['cone',640,348],['cone',822,348]);
+  o.push(['sandbags',250,410],['sandbags',706,410]);
+  o.push(['block_a',120,258],['block_b',844,258]);
+  o.push([v.car+'|h',690,428]);
+  o.push(['crate',92,474],['barrel',330,474],['barrel',648,474],['trashcan',880,214]);
+  o.push(['debris',300,250],['rubble',560,392],['pebbles',420,404]);
   return o;}
 function tplRueAccident(v){const o=[];
-  o.push(['car_police|h',240,300],['car_red|h',700,300]);
-  o.push([v.car+'|h',176,430],['ambulance|h',770,430]);
-  o.push(['cone',324,338],['cone',600,338],['tire',360,404],['debris',566,396],['rubble',250,400]);
-  o.push(['barrier_red',140,220],['barrier_red',826,220]);
-  o.push(['garbagebag',96,474],['trashcan',882,474],['hydrant',640,212],['bench',300,212]);
+  o.push(['car_police|h',240,280]);
+  o.push(['ambulance|h',706,428]);
+  o.push(['cone',352,330],['cone',600,330],['cone',352,392],['cone',600,392]);
+  o.push(['tire',430,404],['debris',566,250],['rubble',250,398]);
+  o.push(['barrier_red',140,214],['barrier_red',830,214]);
+  o.push(['garbagebag',104,474],['trashcan',880,474],['hydrant',648,214],['bench',330,214]);
   return o;}
 function tplRueVide(v){const o=[];
-  o.push(['hydrant',110,212],['bench',262,212],['bin',700,212],['busstop',840,212]);
-  o.push(['planter',124,474],['bench',302,474],['trashcan',664,474],['bush_b',862,474]);
-  o.push(['manhole',480,252],['grate',200,300],['pebbles',760,380]);
+  o.push(['hydrant',118,214],['bench',300,214],['bin',668,214],['planter',868,214]);
+  o.push(['planter',130,474],['bench',310,474],['trashcan',660,474],['bush_b',866,474]);
+  o.push(['manhole',480,252],['grate',200,300],['pebbles',760,380],['tire',620,370]);
   return o;}
 function tplRueBarricade(v){const o=[];
-  o.push(['fence_work',150,300],['fence_work',218,300],['fence_metal',286,300]);
-  o.push(['fence_work',674,300],['fence_work',742,300],['fence_metal',810,300]);
-  o.push(['sandbags',200,420],['sandbags',300,420],['sandbags',660,420],['sandbags',760,420]);
-  o.push(['block_c',480,232],['cone',420,420],['cone',540,420]);
-  o.push(['dumpster',110,212],['dumpster',856,212],['garbagebag',300,474],['crate',640,474]);
+  o.push(['fence_work',160,300],['fence_work',228,300]);
+  o.push(['fence_work',732,300],['fence_work',800,300]);
+  o.push(['sandbags',210,414],['sandbags',750,414]);
+  o.push(['block_c',480,236],['cone',404,414],['cone',556,414]);
+  o.push([v.car+'|h',250,428]);
+  o.push(['dumpster',118,214],['dumpster',862,214],['garbagebag',330,474],['crate',648,474]);
   return o;}
 const TPLS={rue:[tplRueParked,tplRueChantier,tplRueAccident,tplRueVide,tplRueBarricade],
  dortoir:[tplWard,tplInfirm,tplCells],bureau:[tplOffice,tplWait,tplChapel],
@@ -722,8 +727,12 @@ function drawProp(p){
   if(p.obst)return;
   {const hz=p.k.endsWith('|h'),b=hz?p.k.slice(0,-2):p.k,r=SPA.r[b];
    if(r){const dx=Math.round((p.x-p.w/2)/2)*2,dy=Math.round((p.y-p.h)/2)*2;
+     // ce qui depasse au-dessus du trottoir est masque par la facade
+     const clip=room&&room.st&&dy<R.y;
+     if(clip){ctx.save();ctx.beginPath();ctx.rect(0,R.y,W,H-R.y);ctx.clip();}
      if(hz)ctx.drawImage(spRot(b),dx,dy,p.w,p.h);
      else ctx.drawImage(SPI,r[0],r[1],r[2],r[3],dx,dy,p.w,p.h);
+     if(clip)ctx.restore();
      return;}}
   if(p.k==='plant'){ctx.drawImage(PLI,Math.round((p.x-p.w/2)/2)*2,Math.round((p.y-p.h)/2)*2,p.w,p.h);return;}
   const r=RM.hp.props[p.k].r;ctx.drawImage(HPI,r[0],r[1],r[2],r[3],Math.round((p.x-p.w/2)/2)*2,Math.round((p.y-p.h)/2)*2,p.w,p.h);
