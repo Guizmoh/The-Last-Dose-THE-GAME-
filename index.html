@@ -255,26 +255,81 @@ const WEAPONS={
  comprimes:{n:'Lance-comprimés',d:'Explosions à retardement',dmg:2.6,rate:.45,spd:.9,range:.9,kind:'grenade'},
  briquet:{n:'Briquet',d:'Flammes courtes qui brûlent',dmg:.22,rate:5,spd:.8,range:.35,spread:.35,burn:1,kind:'flame'},
  oeil:{n:'Œil flottant',d:'Lasers qui traversent tout',dmg:2.4,rate:.6,kind:'laser'},
- papillon:{n:'Papillon noir',d:'Nuée de projectiles chercheurs',dmg:.45,rate:.55,spd:.6,range:2,pellets:5,spread:1.4,homing:1,kind:'moth'}
+ papillon:{n:'Papillon noir',d:'Nuée de projectiles chercheurs',dmg:.45,rate:.55,spd:.6,range:2,pellets:5,spread:1.4,homing:1,kind:'moth'},
+ verre:{n:'Éclats de verre',d:'Gerbe d\'éclats qui ricochent',dmg:.55,rate:.8,spd:1.3,range:.75,pellets:5,spread:.7,kind:'shard'},
+ taser:{n:'Taser',d:'Courte portée, le courant saute d\'ennemi en ennemi',dmg:.9,rate:1.8,spd:1.6,range:.5,kind:'volt'},
+ scalpel:{n:'Scalpel',d:'Les lames reviennent vers toi',dmg:1.1,rate:.9,spd:1.15,range:.8,kind:'blade'},
+ aero:{n:'Aérosol',d:'Nuage toxique persistant',dmg:.3,rate:3.2,spd:.55,range:.4,spread:.5,kind:'gas'},
+ flechette:{n:'Fléchettes',d:'Tir très rapide à tête chercheuse',dmg:.32,rate:3,spd:1.5,range:1.1,kind:'dart'},
+ marteau:{n:'Marteau',d:'Onde de choc courte, recul énorme',dmg:2.2,rate:.55,spd:.7,range:.3,size:2,kind:'slam'},
+ sangsue:{n:'Sangsue',d:'Vole la vie des ennemis tués',dmg:.95,rate:1,spd:1.05,range:.95,kind:'leech'},
+ methadone:{n:'Méthadone',d:'Ralentit et affaiblit les ennemis touchés',dmg:.7,rate:1.2,spd:1.1,range:1,kind:'cold'}
+};
+// icones dessinees pixel par pixel pour les armes sans sprite dans l'atlas
+const WICO={
+ verre:pxSprite(["..W..W..",".WwW.Ww.","WwWWwWwW",".WwwWww.","..WwW...","...W...."],{W:'#cfe8f2',w:'#7fa8bd'}),
+ taser:pxSprite(["...kk...","..kYYk..","kkYWYkk.",".kYYYk..","..kYk...","..Y.Y..."],{k:'#1a1216',Y:'#ffd23a',W:'#fffbe0'}),
+ scalpel:pxSprite([".......k","....kkWk","..kkWWk.","kkWWkk..","kWWkk...","kkk....."],{k:'#1a1216',W:'#dfe9ee'}),
+ aero:pxSprite([".kkkk...","kGGGGk..","kGWGGk.g","kGGGGkg.","kGGGGk.g",".kkkk..."],{k:'#1a1216',G:'#7cd44a',W:'#d8ffb0',g:'#9ae06a'}),
+ flechette:pxSprite(["......kk",".....kWk","kkkkkWk.","kRRRWk..","kkkkk..."],{k:'#1a1216',W:'#c9ced4',R:'#c42a35'}),
+ marteau:pxSprite(["kkkkk...","kSSSSk..","kSWWSk..","kkkSkk..","...k....","...k...."],{k:'#1a1216',S:'#8a8f98',W:'#dfe4ea'}),
+ sangsue:pxSprite(["..RR....",".RrrR...","RrWrrR..",".RrrrR..","..RrR...","...R...."],{R:'#8a1a2a',r:'#c42a35',W:'#ff8a9a'}),
+ methadone:pxSprite([".kkkkk..","kCCCCCk.","kCWWCCk.","kCCCCCk.",".kkkkk..","..k.k..."],{k:'#1a1216',C:'#5ad4e0',W:'#dffaff'})
 };
 const WKEYS=Object.keys(WEAPONS).filter(k=>k!=='larmes');
 const has=k=>(P&&P.arms&&P.arms[k])||0;
+/* ---------- SYNERGIES ----------
+   need : liste de conditions. 'arme' = posseder cette arme, '@flag' = stat active.
+   mod  : transforme le profil de tir. Les synergies sans mod sont lues ailleurs
+          dans le code (lasers, defibrillateur, explosions...).                    */
 const SYN=[
- {n:'Seringue électrique',d:'Le poison saute d\'ennemi en ennemi',ok:()=>has('seringue')&&(stats.elec||has('defib'))},
- {n:'Fusil halluciné',d:'Les plombs rebondissent et ondulent',ok:()=>has('pompe')&&stats.shroom},
- {n:'Regard total',d:'Trois lasers au lieu d\'un',ok:()=>has('oeil')&&stats.homing},
- {n:'Napalm',d:'Les explosions enflamment tout',ok:()=>has('briquet')&&has('comprimes')},
- {n:'Essaim',d:'Encore plus de projectiles chercheurs',ok:()=>has('papillon')&&has('pompe')},
- {n:'Clou rouillé',d:'Les clous empoisonnent deux fois plus',ok:()=>has('clous')&&has('seringue')},
- {n:'Gros calibre',d:'+15 % de chance de critique',ok:()=>has('magnum')&&has('revolver')},
- {n:'Mitraille',d:'Cadence encore augmentée',ok:()=>has('auto')&&has('pompe')},
- {n:'Choc cardiaque',d:'Le défibrillateur tire des lasers',ok:()=>has('defib')&&has('oeil')},
- {n:'Perfusion toxique',d:'Le flot de larmes empoisonne',ok:()=>has('perf')&&has('seringue')}
+ {n:'Seringue électrique',d:'Le poison saute d\'ennemi en ennemi',need:['seringue','|','@elec','defib'],mod:a=>{a.elec=1;}},
+ {n:'Fusil halluciné',d:'Les plombs rebondissent et ondulent',need:['pompe','@shroom'],mod:a=>{a.bounce+=1;}},
+ {n:'Regard total',d:'Trois lasers au lieu d\'un',need:['oeil','@homing']},
+ {n:'Napalm',d:'Les explosions enflamment tout',need:['briquet','comprimes'],mod:a=>{a.burn+=1;}},
+ {n:'Essaim',d:'Encore plus de projectiles chercheurs',need:['papillon','pompe'],mod:a=>{a.n+=2;}},
+ {n:'Clou rouillé',d:'Les clous empoisonnent deux fois plus',need:['clous','seringue'],mod:a=>{a.poison*=2;}},
+ {n:'Gros calibre',d:'+15 % de chance de critique',need:['magnum','revolver'],mod:a=>{a.critAdd+=.15;}},
+ {n:'Mitraille',d:'Cadence encore augmentée',need:['auto','pompe'],mod:a=>{a.rate*=1.2;}},
+ {n:'Choc cardiaque',d:'Le défibrillateur tire des lasers',need:['defib','oeil']},
+ {n:'Perfusion toxique',d:'Le flot de larmes empoisonne',need:['perf','seringue'],mod:a=>{a.poison+=1;}},
+ {n:'Verre pilé',d:'Les éclats traversent et ricochent deux fois',need:['verre','clous'],mod:a=>{a.bounce+=1;a.pierce=1;}},
+ {n:'Vitrail',d:'Deux fois plus d\'éclats',need:['verre','pompe'],mod:a=>{a.n+=3;a.dmg*=.9;}},
+ {n:'Électrochoc',d:'Le courant frappe plus fort et plus loin',need:['taser','defib'],mod:a=>{a.elec=1;a.dmg*=1.25;}},
+ {n:'Arc toxique',d:'Le courant propage le poison',need:['taser','seringue'],mod:a=>{a.elec=1;a.poison+=1;}},
+ {n:'Court-circuit',d:'Cadence doublée à courte portée',need:['taser','auto'],mod:a=>{a.rate*=1.45;a.range*=.8;}},
+ {n:'Boucherie',d:'Les lames reviennent en déchiquetant',need:['scalpel','verre'],mod:a=>{a.n+=2;a.pierce=1;}},
+ {n:'Chirurgie',d:'Critiques dévastateurs',need:['scalpel','magnum'],mod:a=>{a.critAdd+=.2;a.dmg*=1.2;}},
+ {n:'Gaz lacrymo',d:'Les nuages ralentissent et brûlent les yeux',need:['aero','briquet'],mod:a=>{a.burn+=1;a.cloud+=1;}},
+ {n:'Nuage dense',d:'Nuages plus grands et plus toxiques',need:['aero','seringue'],mod:a=>{a.poison+=2;a.cloud+=1;}},
+ {n:'Sarbacane',d:'Les fléchettes percent les armures',need:['flechette','clous'],mod:a=>{a.pierce=1;a.spd*=1.3;}},
+ {n:'Rafale',d:'Un mur de fléchettes',need:['flechette','auto'],mod:a=>{a.n+=2;a.rate*=1.25;a.dmg*=.85;}},
+ {n:'Anesthésie',d:'Les fléchettes endorment',need:['flechette','methadone'],mod:a=>{a.chill+=2;}},
+ {n:'Démolition',d:'Le marteau fait trembler la salle',need:['marteau','comprimes'],mod:a=>{a.boom+=1;a.kbAdd+=1;}},
+ {n:'Masse d\'armes',d:'Dégâts énormes, tirs très lents',need:['marteau','magnum'],mod:a=>{a.dmg*=1.6;a.rate*=.75;a.size*=1.3;}},
+ {n:'Hématophage',d:'Chaque kill te soigne davantage',need:['sangsue','seringue'],mod:a=>{a.vamp+=1;}},
+ {n:'Transfusion',d:'Le flot continu draine la vie',need:['sangsue','perf'],mod:a=>{a.vamp+=1;a.rateAdd+=.4;}},
+ {n:'Saignée',d:'Les cibles qui saignent prennent plus de dégâts',need:['sangsue','scalpel'],mod:a=>{a.dmg*=1.35;a.critAdd+=.1;}},
+ {n:'Cryogénie',d:'Les ennemis gelés encaissent plus',need:['methadone','defib'],mod:a=>{a.chill+=1;a.dmg*=1.2;}},
+ {n:'Sevrage',d:'Tout ce que tu touches ralentit',need:['methadone','aero'],mod:a=>{a.chill+=1;a.cloud+=1;}},
+ {n:'Dose létale',d:'Poison, feu et froid à la fois',need:['seringue','briquet','methadone'],mod:a=>{a.poison+=1;a.burn+=1;a.chill+=1;a.dmg*=1.15;}},
+ {n:'Pharmacie complète',d:'Cinq armes différentes : tout est amplifié',need:['@five'],mod:a=>{a.dmg*=1.25;a.rate*=1.15;a.n+=1;}}
 ];
+// '|' sépare un groupe OU : les conditions qui suivent se valident à l'une d'entre elles
+function synOk(y){
+  if(!y.need)return y.ok?y.ok():false;
+  const test=c=>c==='@five'?Object.keys(P.arms||{}).length>=5:c[0]==='@'?!!stats[c.slice(1)]:!!has(c);
+  const i=y.need.indexOf('|');
+  if(i<0)return y.need.every(test);
+  return y.need.slice(0,i).every(test)&&y.need.slice(i+1).some(test);
+}
 let synOn=[];
-function checkSyn(){for(const y of SYN)if(y.ok()&&!synOn.includes(y.n)){synOn.push(y.n);banner={n:'SYNERGIE : '+y.n,d:y.d,t:3.5};flashWhite=.4;SFX.pickup();}synOn=synOn.filter(n=>SYN.find(y=>y.n===n).ok());}
+function checkSyn(){for(const y of SYN)if(synOk(y)&&!synOn.includes(y.n)){synOn.push(y.n);banner={n:'SYNERGIE : '+y.n,d:y.d,t:3.5};flashWhite=.4;SFX.pickup();}synOn=synOn.filter(nm=>synOk(SYN.find(y=>y.n===nm)));}
 let lasers=[],waves=[],fakes=[],muzz=[],shells=[];
-function drawW(k,x,y,sc=1){const fr=WA.r[k];if(!fr)return;const w=fr[2]*PX*sc,h=fr[3]*PX*sc;ctx.drawImage(WI,fr[0],fr[1],fr[2],fr[3],Math.round((x-w/2)/2)*2,Math.round((y-h)/2)*2,w,h);}
+function drawW(k,x,y,sc=1){
+  const g=WICO&&WICO[k];
+  if(g){const w=g.width*PX*sc,h=g.height*PX*sc;ctx.drawImage(g,Math.round((x-w/2)/2)*2,Math.round((y-h)/2)*2,w,h);return;}
+  const fr=WA.r[k];if(!fr)return;const w=fr[2]*PX*sc,h=fr[3]*PX*sc;ctx.drawImage(WI,fr[0],fr[1],fr[2],fr[3],Math.round((x-w/2)/2)*2,Math.round((y-h)/2)*2,w,h);}
 function boom(t){const nap=synOn.includes('Napalm'),rad=60+20*(t.boom||1);waves.push({x:t.x,y:t.y,t:0,boom:1});shake=Math.max(shake,5);SFX.hit();stain(1,t.x,t.y,rnd(0,6.28),.5,.6);burst(t.x,t.y,14,'#ffd23a',180,.4,3);
   for(const e of enemies.slice()){if(e.inv)continue;if(Math.hypot(e.x-t.x,(e.boss?e.hcy:e.y)-t.y)<rad+e.r){e.hp-=t.dmg*.8;e.flash=.08;if(nap)e.burn=2.5;if(e.hp<=0)killEnemy(e);}}}
 function takeDose(a){if(a>0){stats.dose=Math.min(110,stats.dose+a);stats.euph=8*Math.pow(.82,stats.tol);stats.tol++;stats.last=time;}else if(a<0)stats.dose=Math.max(0,stats.dose+a);}
@@ -835,20 +890,48 @@ function killEnemy(e){
     burst(e.x,e.y-20,60,'#8a8790',320,1,5);shake=Math.max(shake,18);hitstop=.25;flashWhite=.6;banner={n:e.def.name+' est vaincu',d:'',t:2.5};if(e.def===BOSSDEF.souffle)endT=3.5;}
   SFX.kill();shake=Math.max(shake,6);hitstop=Math.max(hitstop,.05);
 }
+/* ---------- MODIFICATEURS D'ARMES ----------
+   Chaque arme possedee applique son paquet de modificateurs, empile autant de fois
+   qu'on en possede d'exemplaires. mul = multiplie par valeur^nb · add = ajoute nb*valeur
+   · once = applique une seule fois quel que soit le nombre · set = drapeau (max).
+   Les synergies sont ensuite appliquees par-dessus via leur fonction mod().        */
+const WMOD={
+ revolver :{mul:{dmg:1.3,spd:1.22,range:1.15}},
+ pompe    :{mul:{dmg:.82,range:.9},add:{n:2}},
+ auto     :{mul:{rate:1.45,dmg:.85}},
+ magnum   :{mul:{dmg:1.75,rate:.74,size:1.25},set:{pierce:1}},
+ clous    :{once:{spd:1.25},set:{pierce:1}},
+ perf     :{mul:{dmg:.72},add:{rateAdd:.8}},
+ seringue :{add:{poison:1}},
+ briquet  :{add:{burn:1}},
+ comprimes:{add:{boom:1}},
+ papillon :{add:{n:1},set:{homing:1}},
+ verre    :{mul:{dmg:.88,range:.92},add:{n:1,bounce:1}},
+ taser    :{mul:{rate:1.3,range:.8},set:{elec:1}},
+ scalpel  :{mul:{dmg:1.15},set:{boomerang:1,pierce:1}},
+ aero     :{mul:{dmg:.8,range:.85},add:{poison:1,cloud:1}},
+ flechette:{mul:{rate:1.5,dmg:.7},set:{homing:1}},
+ marteau  :{mul:{dmg:1.6,rate:.7,size:1.5,range:.75},add:{kbAdd:1}},
+ sangsue  :{mul:{dmg:1.05},add:{vamp:1}},
+ methadone:{mul:{dmg:.9},add:{chill:1}}
+};
+const PROF0={dmg:1,rate:1,spd:1,range:1,size:1,n:1,rateAdd:0,spread:0,pierce:0,poison:0,burn:0,
+ boom:0,homing:0,bounce:0,elec:0,vamp:0,chill:0,cloud:0,kbAdd:0,boomerang:0,split:0,critAdd:0};
 function prof(){
-  const a=has,S=n=>synOn.includes(n);let dmg=1,rate=1,spd=1,range=1,size=1,n=1+(stats.shots==='double'?1:stats.shots==='triple'?2:0),spread=0,pierce=0;
-  dmg*=Math.pow(1.3,a('revolver'));spd*=Math.pow(1.22,a('revolver'));range*=Math.pow(1.15,a('revolver'));
-  n+=2*a('pompe');dmg*=Math.pow(.82,a('pompe'));range*=Math.pow(.9,a('pompe'));
-  rate*=Math.pow(1.45,a('auto'))*(S('Mitraille')?1.2:1);dmg*=Math.pow(.85,a('auto'));
-  dmg*=Math.pow(1.75,a('magnum'));rate*=Math.pow(.74,a('magnum'));size*=Math.pow(1.25,a('magnum'));
-  if(a('clous')){spd*=1.25;}if(a('clous')||a('magnum'))pierce=1;
-  rate*=1+.8*a('perf');dmg*=Math.pow(.72,a('perf'));
-  n+=a('papillon')+(S('Essaim')?2:0);
-  spread=n>1?Math.min(1.6,.22*(n-1)):0;
-  return{dmg,rate,spd,range,size,n,spread,pierce,poison:a('seringue')*(S('Clou rouillé')?2:1)+(S('Perfusion toxique')?1:0),burn:a('briquet'),boom:a('comprimes'),homing:a('papillon')>0,
-    bounce:S('Fusil halluciné')?1:0,elec:S('Seringue électrique')};
+  const a=Object.assign({},PROF0);
+  a.n=1+(stats.shots==='double'?1:stats.shots==='triple'?2:0);
+  for(const k in P.arms){const c=P.arms[k],m=WMOD[k];if(!c||!m)continue;
+    if(m.mul)for(const t in m.mul)a[t]*=Math.pow(m.mul[t],c);
+    if(m.add)for(const t in m.add)a[t]+=m.add[t]*c;
+    if(m.once)for(const t in m.once)a[t]*=m.once[t];
+    if(m.set)for(const t in m.set)a[t]=Math.max(a[t],m.set[t]);}
+  for(const y of SYN)if(y.mod&&synOn.includes(y.n))y.mod(a);
+  a.rate*=1+a.rateAdd;
+  a.spread=a.n>1?Math.min(1.6,.22*(a.n-1)):0;
+  return a;
 }
-const LOOK={revolver:'bullet',auto:'bullet',magnum:'bullet',pompe:'bullet',clous:'nail',seringue:'syr',papillon:'moth',comprimes:'grenade',perf:'beam',briquet:'flame'};
+const LOOK={revolver:'bullet',auto:'bullet',magnum:'bullet',pompe:'bullet',clous:'nail',seringue:'syr',papillon:'moth',comprimes:'grenade',perf:'beam',briquet:'flame',
+ verre:'shard',taser:'volt',scalpel:'blade',aero:'gas',flechette:'dart',marteau:'slam',sangsue:'leech',methadone:'cold'};
 /* ---------- PROFILS D'EFFETS PAR ARME ---------- */
 // core: coeur du projectile · glow: halo additif · mz: forme du flash de bouche
 // tr: trainee · imp: style d'impact · spark: couleur des etincelles · shell: ejecte une douille
@@ -860,7 +943,15 @@ const FXP={
  beam   :{core:'#ff3a5a',glow:'#ff8090',mz:'thin',mzs:.35,tr:'none',  imp:'wet',  spark:'#ffb0c0'},
  flame  :{core:'#ff7a1a',glow:'#ffd23a',mz:'cone',mzs:1.1,tr:'ember', imp:'fire', spark:'#ffd23a'},
  grenade:{core:'#f2c94c',glow:'#ff9a3a',mz:'puff',mzs:.8, tr:'smoke', imp:'fire', spark:'#ffd23a'},
- moth   :{core:'#b44cff',glow:'#e0a0ff',mz:'puff',mzs:.5, tr:'dust',  imp:'dust', spark:'#e0a0ff'}
+ moth   :{core:'#b44cff',glow:'#e0a0ff',mz:'puff',mzs:.5, tr:'dust',  imp:'dust', spark:'#e0a0ff'},
+ shard  :{core:'#cfe8f2',glow:'#9fe8ff',mz:'star',mzs:.7, tr:'streak',imp:'spark',spark:'#dff4ff'},
+ volt   :{core:'#ffd23a',glow:'#fff0a0',mz:'thin',mzs:.6, tr:'spark', imp:'spark',spark:'#fffbe0'},
+ blade  :{core:'#dfe9ee',glow:'#bfe0ff',mz:'thin',mzs:.5, tr:'streak',imp:'spark',spark:'#eaf4ff'},
+ gas    :{core:'#7cd44a',glow:'#aaff5a',mz:'cone',mzs:.8, tr:'dust',  imp:'tox',  spark:'#b6ff6a'},
+ dart   :{core:'#c9ced4',glow:'#ffb0c0',mz:'thin',mzs:.4, tr:'streak',imp:'spark',spark:'#ffd0d8'},
+ slam   :{core:'#8a8f98',glow:'#dfe4ea',mz:'cone',mzs:1.4,tr:'smoke', imp:'spark',spark:'#dfe4ea'},
+ leech  :{core:'#8a1a2a',glow:'#ff4a6a',mz:'puff',mzs:.6, tr:'drip',  imp:'wet',  spark:'#ff6a7a'},
+ cold   :{core:'#5ad4e0',glow:'#9ff0ff',mz:'puff',mzs:.6, tr:'dust',  imp:'tox',  spark:'#bff6ff'}
 };
 const fxpOf=t=>FXP[(t&&t.kind)||'tear']||FXP.tear;
 /* --- gore --- */
@@ -907,7 +998,8 @@ function shoot(ax,ay){
     tears.push({x:sx,y:sy,vx:Math.cos(a)*TS+P.vx*T.inherit,vy:Math.sin(a)*TS+P.vy*T.inherit,kind:look,
       age:0,life:T.range*stats.rangeM*W2.range*rnd(.95,1.05),z:20,dmg,r:7*T.tearSize*stats.sizeM*W2.size,
       bounce:stats.bounce+W2.bounce,homing:stats.homing||W2.homing,wob:stats.wob||W2.bounce,wph:Math.random()*6.28,pierce:stats.pierce||W2.pierce,
-      burn:stats.burn||W2.burn,poison:W2.poison,boom:W2.boom,culpa:stats.culpa,elec:stats.elec||W2.elec});
+      burn:stats.burn||W2.burn,poison:W2.poison,boom:W2.boom,culpa:stats.culpa,elec:stats.elec||W2.elec,
+      vamp:W2.vamp,chill:W2.chill,cloud:W2.cloud,kb:W2.kbAdd,boomerang:W2.boomerang,crit:(stats.crit||0)+W2.critAdd});
   }
   SFX.shoot();
   {const f=FXP[look]||FXP.tear,sc=(f.mzs||1)*(1+(W2.size-1)*.4);
@@ -1048,8 +1140,12 @@ function update(dt){
     if(t.danger){const h=hb();if(Math.hypot(t.x-h.x,t.y-t.z-h.y)<HB_R+t.r*.6&&P.inv<=0){hurt(1,t.x,t.y);tears.splice(i,1);continue;}}
     const p=t.age/t.life;t.z=16+34*p*(1-p)-16*p*p*p;
     let dead=false;
-    if(p>=1){dead=true;if(t.boom)boom(t);
-      else tearPop(t);}
+    if(p>=1){
+      if(t.boomerang&&!t.back){t.back=1;t.age=0;t.life*=.9;t.hs=null;
+        const a=Math.atan2(P.y-t.y,P.x-t.x),v=Math.hypot(t.vx,t.vy)||300;t.vx=Math.cos(a)*v;t.vy=Math.sin(a)*v;}
+      else{dead=true;
+        if(t.cloud)clouds.push({x:t.x,y:t.y,t:0,d:1.8+t.cloud*.7,mine:1,dps:4+t.cloud*3});
+        if(t.boom)boom(t);else tearPop(t);}}
     else{
       let wx=false;
       if(t.x<R.x+t.r){t.x=R.x+t.r;t.vx=Math.abs(t.vx);wx=true;}
@@ -1064,14 +1160,15 @@ function update(dt){
       if(!dead&&wx){if(t.bounce>0){t.bounce--;SFX.pop();if(t.culpa)t.danger=1;}else{dead=true;tearPop(t);}}
       if(!dead)for(const e of enemies){
         if(!(t.hs&&t.hs.includes(e))&&tearHits(e,t)){
-          let dm=t.dmg;const crit=Math.random()<(stats.crit||0)+(synOn.includes('Gros calibre')?.15:0);if(crit){dm*=stats.critM||2;burst(t.x,t.y,10,'#ffd23a',180,.35,3);shake=Math.max(shake,3);pops.push({x:t.x,y:t.y-20,t:0});}
+          let dm=t.dmg;const crit=Math.random()<(t.crit!==undefined?t.crit:(stats.crit||0));if(crit){dm*=stats.critM||2;burst(t.x,t.y,10,'#ffd23a',180,.35,3);shake=Math.max(shake,3);pops.push({x:t.x,y:t.y-20,t:0});}
           e.hp-=dm*(e.gen&&e.gen.armor||1);e.flash=.08;e.sq=1;if(t.burn)e.burn=2.2;if(t.poison)e.poison=2+t.poison;
+          if(t.chill){e.chill=1.2+t.chill*.5;parts.push({x:e.x+rnd(-8,8),y:e.y-rnd(6,22),vx:0,vy:-25,life:.4,max:.4,col:'#9ff0ff',size:2});}
           if(t.boom){boom(t);if(!t.pierce){dead=true;break;}}
           if(t.elec&&(t.poison||Math.random()<.35)){let o=null,bd=150;for(const q of enemies)if(q!==e&&!q.inv){const dd=Math.hypot(q.x-e.x,q.y-e.y);if(dd<bd){bd=dd;o=q;}}
             if(o){o.hp-=t.dmg*.6;o.flash=.08;lasers.push({x:e.x,y:e.y-14,a:Math.atan2(o.y-e.y,o.x-e.x),len:bd,t:0,elec:1});if(o.hp<=0)killEnemy(o);}}
           if(e.gen&&e.gen.shot==='shards'&&time>(e.shcd||0)){e.shcd=time+.35;shootE(e.x,e.y-16,aimAt(e.x,e.y-16),150,'orb');}if(e.hurtT!==undefined||EN[e.type])e.hurtT=.14;
           const d=Math.hypot(t.vx,t.vy)||1;
-          const kb=(e.type==='charger'&&e.state===2)||e.boss?0:T.kb*(e.type==='fly'?1.4:1)*(e.gen&&e.gen.kb!==undefined?e.gen.kb:1);
+          const kb=(e.type==='charger'&&e.state===2)||e.boss?0:T.kb*(1+(t.kb||0)*1.2)*(e.type==='fly'?1.4:1)*(e.gen&&e.gen.kb!==undefined?e.gen.kb:1);
           e.kx+=t.vx/d*kb;e.ky+=t.vy/d*kb;
           const ang=Math.atan2(t.vy,t.vx);
           fxSplat(t.x+Math.cos(ang)*e.r*.6,t.y+Math.sin(ang)*e.r*.6,ang,.5*clamp(T.tearSize*stats.sizeM,.8,1.5));
@@ -1084,7 +1181,10 @@ function update(dt){
            bloodSpray(t.x,t.y,a2,crit?8:4,t.poison?'#6aa83a':t.burn?'#c4502a':(DECAL[e.type]||'#8a2a2a'));}
           SFX.hit();shake=Math.max(shake,1.5);
           if(t.pierce){(t.hs=t.hs||[]).push(e);}else dead=true;
-          if(e.hp<=0)killEnemy(e);
+          if(e.hp<=0){
+            if(t.vamp&&P.hp<stats.maxHp&&Math.random()<.22*t.vamp){P.hp++;SFX.pickup();
+              for(let q=0;q<8;q++)parts.push({x:e.x+rnd(-10,10),y:e.y-rnd(0,20),vx:(P.x-e.x)*.8,vy:(P.y-e.y)*.8,life:.45,max:.45,col:'#ff4a6a',size:2});}
+            killEnemy(e);}
           if(dead)break;
         }
       }
@@ -1112,6 +1212,11 @@ function update(dt){
     if(dead&&eproj[i]===b)eproj.splice(i,1);
   }
   for(let i=clouds.length-1;i>=0;i--){const c=clouds[i];c.t+=dt;if(c.t>=c.d){clouds.splice(i,1);continue;}
+    if(c.mine){if(c.t>.2)for(const q of enemies.slice()){if(q.inv)continue;
+        if(Math.hypot(q.x-c.x,(q.boss?q.hcy:q.y)-c.y)<44+(q.r||0)*.5){q.hp-=c.dps*dt;q.flash=Math.max(q.flash,.04);
+          if(Math.random()<dt*6)parts.push({x:q.x+rnd(-8,8),y:q.y-rnd(4,22),vx:0,vy:-28,life:.4,max:.4,col:'#7cd44a',size:2});
+          if(q.hp<=0)killEnemy(q);}}
+      continue;}
     const h=hb();if(c.t>.3&&Math.hypot((h.x-c.x)/1.3,h.y+HB_OFF-c.y)<(c.slow?48:34)){if(c.slow)P.slow=Math.max(P.slow||0,.4);else hurt(1,c.x,c.y);}}
   for(let i=zones.length-1;i>=0;i--){const z=zones[i];z.t+=dt;if(z.t>=z.d){zones.splice(i,1);continue;}
     for(const q of enemies)if(Math.hypot(q.x-z.x,q.y-z.y)<z.r){q.hp=Math.min(q.max,q.hp+(q.boss?5:8)*dt);if(Math.random()<dt*4)parts.push({x:q.x+rnd(-10,10),y:q.y-rnd(10,40),vx:0,vy:-40,life:.5,max:.5,col:'#6ee08a',size:2});}}
@@ -1283,6 +1388,7 @@ function updEnemy(e,dt){
   if(e.decoy){e.t+=dt;e.st-=dt;e.fire-=dt;if(e.fire<=0){e.fire=rnd(1.6,2.4);fan(e.x,e.y-40,aimAt(e.x,e.y-40),3,.5,120,'orb');}
     if(e.st<=0){enemies.splice(enemies.indexOf(e),1);burst(e.x,e.y-30,20,'#c9a0a0',160,.5,3);}return;}
   e.t+=dt;e.flash=Math.max(0,e.flash-dt);e.sq=Math.max(0,(e.sq||0)-dt*7);
+  if(e.chill>0)e.chill-=dt;
   e.x+=e.kx*dt;e.y+=e.ky*dt;const kd=Math.pow(.0008,dt);e.kx*=kd;e.ky*=kd;
   const dx=P.x-e.x,dy=P.y-e.y,d=Math.hypot(dx,dy)||1,nx=dx/d,ny=dy/d;
   let mx=0,my=0;
@@ -1377,7 +1483,7 @@ function updEnemy(e,dt){
     else if(e.state===3){e.st-=dt;if(e.st<=0){e.state=0;e.st=rnd(.8,1.4);}}
   }
   e.vx=mx;e.vy=my;e.hurtT=Math.max(0,(e.hurtT||0)-dt);e.thr=Math.max(0,(e.thr||0)-dt);
-  e.x+=mx*dt*T.enemySpeed*aggr();e.y+=my*dt*T.enemySpeed*aggr();
+  {const cf=e.chill>0?.45:1;e.x+=mx*dt*T.enemySpeed*aggr()*cf;e.y+=my*dt*T.enemySpeed*aggr()*cf;}
   for(const o of enemies){
     if(o===e)continue;
     const ox=e.x-o.x,oy=e.y-o.y,od=Math.hypot(ox,oy),mn=e.r+o.r;
@@ -1809,6 +1915,15 @@ function render(){
     if(tk==='nail'){ctx.save();ctx.translate(t.x,t.y-t.z);ctx.rotate(ang);ctx.fillStyle='#2a2a30';ctx.fillRect(-9,-2,18,4);ctx.fillStyle='#c9ced4';ctx.fillRect(-8,-1,16,2);ctx.restore();continue;}
     if(tk==='beam'){ctx.fillStyle='rgba(190,30,50,.85)';ctx.fillRect(Math.round(t.x/2)*2-3,Math.round((t.y-t.z)/2)*2-3,6,6);continue;}
     if(tk==='flame'){const p=t.age/t.life;ctx.globalAlpha=1-p;ctx.fillStyle=p<.4?'#ffd23a':p<.7?'#ff7a1a':'#c42a1a';circle(t.x,t.y-t.z,t.r*(1+p));ctx.globalAlpha=1;continue;}
+    if(tk==='shard'){ctx.save();ctx.translate(t.x,t.y-t.z);ctx.rotate(ang+t.age*18);ctx.fillStyle='#cfe8f2';ctx.beginPath();ctx.moveTo(6,0);ctx.lineTo(-3,4);ctx.lineTo(-3,-4);ctx.closePath();ctx.fill();ctx.restore();continue;}
+    if(tk==='volt'){ctx.strokeStyle='#ffd23a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(t.x-Math.cos(ang)*9,t.y-t.z-Math.sin(ang)*9);
+      ctx.lineTo(t.x+Math.sin(ang)*4,t.y-t.z-Math.cos(ang)*4);ctx.lineTo(t.x+Math.cos(ang)*9,t.y-t.z+Math.sin(ang)*9);ctx.stroke();continue;}
+    if(tk==='blade'){ctx.save();ctx.translate(t.x,t.y-t.z);ctx.rotate(t.age*26);ctx.fillStyle='#dfe9ee';ctx.fillRect(-10,-2,20,4);ctx.fillStyle='#9fb0bd';ctx.fillRect(-10,-2,20,1);ctx.restore();continue;}
+    if(tk==='gas'){const q=t.age/t.life;ctx.globalAlpha=(1-q)*.65;ctx.fillStyle='#7cd44a';circle(t.x,t.y-t.z,t.r*(1+q*1.6));ctx.globalAlpha=1;continue;}
+    if(tk==='dart'){ctx.save();ctx.translate(t.x,t.y-t.z);ctx.rotate(ang);ctx.fillStyle='#c9ced4';ctx.fillRect(-7,-1,14,2);ctx.fillStyle='#c42a35';ctx.fillRect(-7,-1,4,2);ctx.restore();continue;}
+    if(tk==='slam'){const q=t.age/t.life;ctx.globalAlpha=1-q;ctx.strokeStyle='#dfe4ea';ctx.lineWidth=4;ctx.beginPath();ctx.arc(t.x,t.y-t.z,t.r*(1+q*1.2),ang-1,ang+1);ctx.stroke();ctx.globalAlpha=1;continue;}
+    if(tk==='leech'){ctx.fillStyle='#8a1a2a';circle(t.x,t.y-t.z,t.r);ctx.fillStyle='#ff4a6a';circle(t.x-Math.cos(ang)*2,t.y-t.z-Math.sin(ang)*2,t.r*.5);continue;}
+    if(tk==='cold'){ctx.fillStyle='#5ad4e0';circle(t.x,t.y-t.z,t.r);ctx.fillStyle='#dffaff';circle(t.x-t.r*.3,t.y-t.z-t.r*.3,t.r*.35);continue;}
     if(tk==='grenade'){drawSpr(PILL,t.x,t.y-t.z+3);continue;}
     if(tk==='moth'){drawX('e_moth',t.x,t.y-t.z+12,t.vx<0,.45,.45);continue;}
     ctx.fillStyle=t.danger?'#5a1a6a':t.burn?'#ff7a1a':t.poison?'#7cd44a':t.ally?'#e9f0f2':'#c42a35';ctx.strokeStyle=t.burn?'#5a1a00':'#4a0a12';ctx.lineWidth=2;

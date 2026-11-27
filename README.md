@@ -1,11 +1,12 @@
 # The Last Dose — THE GAME
 
 Twin-stick shooter roguelite, inspiré de *The Binding of Isaac*.
-Thème : l'addiction et le sevrage. 6 niveaux, 9 boss, 13 armes combinables.
+Thème : l'addiction et le sevrage.
 
 ## Jouer
 
-Ouvrir `index.html` dans un navigateur. Aucune dépendance, aucun build.
+Ouvrir `index.html` dans un navigateur. Aucune dépendance, aucun build,
+un seul fichier.
 
 ## Commandes
 
@@ -14,22 +15,59 @@ Ouvrir `index.html` dans un navigateur. Aucune dépendance, aucun build.
 | Se déplacer | `Z Q S D` (WASD) | stick gauche |
 | Viser / tirer | flèches, ou maintenir la souris | stick droit |
 | Sprint | `Maj` | pousser le stick à fond |
-| Réglages (game feel) | `Échap` ou l'engrenage | engrenage |
+| Réglages | `Échap` ou l'engrenage | engrenage |
 | Couper le son | `M` | — |
 
 ## Système de dose
 
-Les objets ajoutent de la **dose**. Plus elle est haute, plus tu es puissant —
-et plus la réalité se déforme (faux ennemis, grading de couleur). À 100, c'est
-l'**overdose** : puissance extrême, puis redescente et perte de vie. La tolérance
-monte à chaque prise, réduisant l'euphorie suivante.
+Les objets ajoutent de la **dose**. Plus elle est haute, plus tu frappes fort —
+et plus la réalité se déforme : faux ennemis, color grading, écran qui respire.
+À 100, c'est l'**overdose** : puissance extrême, puis redescente et perte de vie.
+La tolérance monte à chaque prise et réduit l'euphorie suivante.
 
-## Armes et synergies
+## Armes
 
-13 armes qui **s'accumulent** au lieu de se remplacer : chaque exemplaire ramassé
-empile ses modificateurs (dégâts, cadence, nombre de projectiles, perforation…).
-Certaines paires débloquent des **synergies** nommées (Napalm, Regard total,
-Seringue électrique, Fusil halluciné…).
+Les armes **s'accumulent** au lieu de se remplacer. Chaque exemplaire ramassé
+empile ses modificateurs via `WMOD` : un paquet `mul` (multiplié par le nombre
+d'exemplaires), `add` (additif), `once` (une seule fois) et `set` (drapeau).
+`prof()` plie simplement tous ces paquets, donc ajouter une arme = ajouter une
+ligne de données.
+
+Chaque arme possède aussi un **profil d'effets** (`FXP`) : couleur, halo, forme
+du flash de bouche, type de traînée, style d'impact, éjection de douilles.
+
+## Synergies
+
+Déclaratives : `need` liste les conditions (`'arme'`, `'@flag'` pour une stat,
+`'|'` pour passer en mode OU), `mod(a)` transforme le profil de tir. Posséder
+les deux pièces d'une paire débloque la synergie automatiquement.
+
+## Effets de tir composables
+
+`pierce`, `bounce`, `homing`, `poison`, `burn`, `chill` (ralentit), `vamp`
+(vol de vie), `cloud` (nuage toxique à l'impact), `boomerang` (la lame revient),
+`elec` (le courant saute), `boom` (explosion), `split`, `critAdd`, `kbAdd`.
+
+## Patterns de tir ennemis
+
+Les projectiles acceptent `turn` (courbure continue), `acc` (accélération) et
+`wait`/`go` (tir différé, avec télégraphe à l'écran). Au-dessus : `ring`, `fan`,
+`wall` (mur avec un couloir de passage), `flower` (rosace), `burstRing` (anneau
+suspendu) et `curveRing` (anneau incurvé contra-rotatif).
+
+L'intensité monte avec la profondeur (`dns()`), et les boss maintiennent une
+pression de fond entre deux patterns.
+
+## Salles spéciales
+
+| Type | Effet |
+|---|---|
+| `treasure` | un objet gratuit |
+| `shop` | **marché noir** — on paie en demi-cœurs |
+| `challenge` | trois vagues enchaînées, arme + objet + pilule à la clé |
+| `stash` | planque, quelques pilules |
+| `armory` | une arme |
+| `mini` / `boss` | mini-boss et boss d'étage |
 
 ## Raccourcis de debug (hash d'URL)
 
@@ -39,14 +77,29 @@ Seringue électrique, Fusil halluciné…).
 | `#niveau-3-boss` | aller direct au boss du niveau 3 |
 | `#niveau-3-mini` | aller direct au mini-boss |
 | `#arme-magnum` | démarrer avec une arme |
-| `#armes-pompe,oeil` | démarrer avec plusieurs armes |
-| `#ennemi-crab` | salle de test remplie d'un seul type d'ennemi |
-| `#plan-4` | forcer un plan de salle précis |
+| `#armes-taser,verre` | démarrer avec plusieurs armes |
+| `#ennemi-swirl` | salle de test remplie d'un seul type d'ennemi |
+| `#plan-9` | forcer un plan de salle précis |
 | `#variante-police` | forcer une variante d'ennemi |
 
-La console expose aussi `window.__ld` (`kill()`, `tp(x,y)`, `pill()`, `rooms()`…).
+La console expose `window.__ld` : `kill()`, `tp(x,y)`, `pill()`, `rooms()`,
+`bullets()`, `tears()`, `parts()`, `setOpen()`.
+
+## Performance
+
+Canvas 2D, mesuré dans ce dépôt : **~4 200 projectiles simultanés à 60 fps**,
+décrochage à partir de ~10 000. Un combat de boss dense en tourne 50 à 300.
+Il n'y a donc aucune raison de migrer vers WebGL.
+
+Deux raisons à cette marge : les projectiles sont des primitives simples, et
+**le sang est tamponné une seule fois** dans un canvas de décals persistant
+(`dctx`) puis jamais redessiné — on peut noyer le sol pour un coût nul.
+
+Deux curseurs permettent de doser : *densité des effets d'arme* et *lueur des
+projectiles*.
 
 ## Structure
 
-Fichier unique HTML/JS/Canvas 2D. Les assets (pixel art) sont des atlas WebP
-encodés en base64 dans le fichier — d'où sa taille (~1 Mo).
+Fichier unique HTML/JS/Canvas 2D (~1 Mo). Les assets pixel art sont des atlas
+WebP encodés en base64 dans le fichier ; les icônes ajoutées après coup sont
+dessinées en ASCII via `pxSprite()`.
