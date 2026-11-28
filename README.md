@@ -15,6 +15,7 @@ un seul fichier.
 | Se déplacer | `Z Q S D` (WASD) | stick gauche |
 | Viser / tirer | flèches, ou maintenir la souris | stick droit |
 | Sprint | `Maj` | pousser le stick à fond |
+| Roulade (invincible) | `Espace` | double-tap à gauche |
 | Réglages | `Échap` ou l'engrenage | engrenage |
 | Couper le son | `M` | — |
 
@@ -87,13 +88,23 @@ La console expose `window.__ld` : `kill()`, `tp(x,y)`, `pill()`, `rooms()`,
 
 ## Performance
 
-Canvas 2D, mesuré dans ce dépôt : **~4 200 projectiles simultanés à 60 fps**,
-décrochage à partir de ~10 000. Un combat de boss dense en tourne 50 à 300.
-Il n'y a donc aucune raison de migrer vers WebGL.
+Mesures refaites dans ce dépôt (conteneur sans GPU, donc pessimistes) :
 
-Deux raisons à cette marge : les projectiles sont des primitives simples, et
-**le sang est tamponné une seule fois** dans un canvas de décals persistant
-(`dctx`) puis jamais redessiné — on peut noyer le sol pour un coût nul.
+| Projectiles à l'écran | Avant dégradation auto | Après |
+|---|---|---|
+| ~1 900 | 31 fps | **60 fps** |
+| ~5 500 | 15 fps | **60 fps** |
+| ~12 500 | 6 fps | **57 fps** |
+
+Un ancien chiffre de ce fichier annonçait 4 200 projectiles à 60 fps : il était
+faux, la mesure réelle tombait à 31 fps dès 1 900. D'où la **dégradation
+automatique** : au-delà de 900 projectiles le halo additif et les traînées sont
+coupés, au-delà de 1 400 chaque tir devient un carré plein. Sous 900, rien ne
+change.
+
+L'autre raison de la marge : **le sang est tamponné une seule fois** dans un
+canvas de décals persistant (`dctx`) puis jamais redessiné — on peut noyer le
+sol pour un coût nul.
 
 Deux curseurs permettent de doser : *densité des effets d'arme* et *lueur des
 projectiles*.
@@ -109,6 +120,24 @@ dessinées en ASCII via `pxSprite()`.
 Ouvrir les réglages (⚙️) → **Bac à sable** → *Ouvrir l'éditeur de niveau*.
 Échap pour sortir.
 
+Le panneau est découpé en **sections repliables** avec une barre fixe en haut
+(onglets, *▶ Tester*, *Enregistrer*, *Tout déplier / Tout replier*). Chaque
+section porte une pastille qui résume son contenu sans l'ouvrir — le décor
+choisi, l'outil courant, le nombre de rectangles, de salles, d'assets. L'état
+ouvert/fermé, le pas d'aimantation et l'affichage de la grille sont gardés dans
+le navigateur.
+
+| Section | Contenu |
+|---|---|
+| Décor de fond | les cinq décors livrés + les tiens |
+| À poser | outil (props / ennemis / zones / limites), hitbox, grille, aimantation, palette avec recherche |
+| Zones & portes | liste des rectangles un par un (taille et position, suppression à l'unité) + les quatre portes |
+| Importer mes assets | décor, prop, planche à découper, ennemi |
+| Mes assets | renommer, basculer obstacle/décor, régler PV et comportement, supprimer |
+| Salle en cours | renommer, tester, enregistrer, dupliquer, vider, annuler le dernier |
+| Mes salles | bibliothèque, sélection, suppression |
+| Sauvegarde | export/import JSON, chargement de fichier |
+
 ### Onglet « Salle »
 
 | Action | Comment |
@@ -120,7 +149,12 @@ Ouvrir les réglages (⚙️) → **Bac à sable** → *Ouvrir l'éditeur de niv
 | Déplacer | glisser l'élément |
 | Effacer | clic droit dessus, ou *Annuler le dernier* |
 | Bouger les murs | choisir *Murs*, tirer les poignées blanches |
-| Essayer | *Tester* — la partie démarre dans cette salle |
+| Essayer | *▶ Tester* — la partie démarre dans cette salle |
+| Chercher un prop | champ de recherche, en français (*voiture*, *poubelle*, *arbre*…) |
+| Aimanter | *Aimantation* : libre, 4, 8, 16 ou 32 px |
+| Voir la grille | bouton *Grille* (suit le pas d'aimantation) |
+| Dupliquer la salle | *Dupliquer* dans *Salle en cours* |
+| Renommer | champ texte en haut de *Salle en cours* |
 
 *Enregistrer* ajoute la salle à la bibliothèque (gardée dans le navigateur).
 *Exporter* met tout le JSON dans la zone de texte et dans le presse-papier ;
@@ -178,6 +212,16 @@ un `.json` depuis le disque, puis *Importer* l'applique.
 
 La mémoire du navigateur est limitée (quelques Mo) : si elle est pleine, un
 message le dit — exporte puis supprime des assets.
+
+## Combien de parties différentes ?
+
+22 armes **cumulables** (chaque exemplaire rempile ses modificateurs) et
+32 objets qui s'appliquent par-dessus, le tout plié par `prof()` en un seul
+profil de tir. Ce ne sont pas des cases exclusives : deux exemplaires d'une
+arme et trois objets de cadence se multiplient entre eux. Avec les 8 axes
+transversaux, les familles et les réactions élémentaires, le nombre d'états de
+profil atteignables dépasse largement le million — et deux parties ne tombent
+pas sur le même ordre de ramassage.
 
 ## Combinaisons : états, axes et familles
 
@@ -246,14 +290,58 @@ puis *Importer*. Ils rejoignent « Mes props ».
 
 Les obstacles du mode carte sont triés par profondeur et le mobilier ne bloque
 que par sa base : on passe donc derrière la partie haute d'une étagère. La
-bande de mur au-dessus de chaque salle repasse au premier plan. Dès qu'un
-décor te recouvre, tu es redessiné en **silhouette translucide** pour ne
-jamais te perdre de vue.
+bande de mur au-dessus de chaque salle repasse au premier plan.
+
+Quand un décor te recouvre, deux passes se succèdent :
+
+1. tout le personnage en **fantôme** à 30 % — on ne te perd jamais de vue ;
+2. la partie haute **repassée en net**, coupée au bord du meuble mais jamais
+   plus bas que tes épaules (`P.y - 34`).
+
+Résultat : devant une caisse, **la tête dépasse** et le corps reste pris dans
+la perspective de la caisse. Derrière une bande de mur, en revanche, aucune
+coupe n'est posée : on passe entier derrière le mur.
 
 ## Statistiques à l'écran
 
-Panneau à gauche, neuf valeurs avec icônes : DPS, dégâts, cadence, nombre de
-tirs, chance de critique, dégâts critiques, vitesse de déplacement, vitesse
-des projectiles, portée. Dessous, des pastilles pour les effets actifs du
-profil de tir (feu, toxique, gel, arc, perforation, ricochet, vol de vie,
-tête chercheuse, explosion).
+Panneau à gauche, en **abréviations** pour tenir dans la colonne :
+
+| Code | Sens | Code | Sens |
+|---|---|---|---|
+| `DPS` | dégâts par seconde estimés | `VIT` | vitesse de déplacement |
+| `DGT` | dégâts par tir | `VTP` | vitesse des projectiles |
+| `CAD` | cadence (tirs/s) | `POR` | portée |
+| `TIR` | projectiles par salve | `TLL` | taille des tirs |
+| `CRI` | chance de critique | `ESQ` | roulade : prête ou recharge |
+| `CRX` | multiplicateur critique | `INV` | invocations actives |
+
+Dessous, des pastilles pour les effets actifs du profil de tir (feu, toxique,
+gel, arc, perforation, ricochet, vol de vie, tête chercheuse, explosion).
+
+## Roulade
+
+`Espace` (ou double-tap à gauche sur tactile) : 0,3 s de roulement à 2,3× la
+vitesse, **invincible du début à la fin**, et impossible de tirer pendant.
+Recharge de 1,7 s, ramenée à 0,4 s avec assez de *Semelles*. L'état est lisible
+en permanence sur la ligne `ESQ` du panneau.
+
+## Invocations
+
+L'objet *Garde du corps* (+1), *Meute* (+2) et *Chœur* (+3) remplissent un
+cortège de familiers, plafonné à 14. Trois rôles tournent :
+
+| Rôle | Ce qu'il fait |
+|---|---|
+| tireur | tire sur la cible la plus proche, à ta cadence |
+| cogneur | quitte l'orbite, fonce au contact, revient |
+| bombardier | pose une mine près des ennemis toutes les 2,1 s |
+
+Tous portent **ton profil élémentaire** : ils déclenchent donc les mêmes
+réactions que tes propres tirs.
+
+## Prisme — le rayon qui ricoche
+
+Arme `prisme` : un rayon qui se réfléchit sur les murs de la salle, traverse
+tout ce qu'il croise et gagne un rebond par exemplaire ramassé, par point de
+ricochet et par *Prisme éclaté* (plafond 8). L'**Œil flottant** bascule lui
+aussi sur ce rayon réfléchi dès que tu possèdes du ricochet.
