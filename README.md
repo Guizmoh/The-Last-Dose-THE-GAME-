@@ -277,6 +277,60 @@ au sol, et grossie de 15 %.
 Deux curseurs permettent de doser : *densité des effets d'arme* et *lueur des
 projectiles*.
 
+## Netteté : où elle se gagne, et où il n'y a rien à gagner
+
+Trois choses différentes étaient confondues sous le mot « flou ».
+
+**1. La résolution de rendu.** Le jeu était peint dans un tampon de 480×320
+puis agrandi par le navigateur. Tout ce qui n'est pas du pixel art collé —
+balles, lueurs, rayons, particules, ombres, textes dans la scène — y perdait
+sa finesse, et un grand écran donnait de grosses marches d'escalier. Le canvas
+du jeu passe maintenant à la résolution réelle de l'écran, comme le HUD.
+
+La contrainte : le facteur d'agrandissement doit rester **entier**, sinon on
+retrouve les pixels de tailles inégales. On prend donc le plus grand diviseur
+de `z` (pixels écran par pixel de jeu) sous un plafond :
+
+| `z` | tampon | agrandissement |
+|---|---|---|
+| 2 | 960×640 | ×1 |
+| 3 | 1440×960 | ×1 |
+| 4 | 960×640 | ×2 (exact) |
+| 6 | 1440×960 | ×2 (exact) |
+
+Mesuré en scène surchargée (520 projectiles, 8 ennemis) : 52 fps à 960×640,
+46 fps à 1440×960, contre 54 fps à l'ancien 480×320. Si la machine passe sous
+46 fps, le jeu **redescend d'un cran tout seul** et n'y remonte pas : une
+bascule dans les deux sens clignoterait à chaque pic de charge. Réglage
+*Netteté du rendu* : Auto, Maximum, Rapide (l'ancien tampon).
+
+**2. Le décor.** Les planches sont des WebP un peu mous. Une passe unique à la
+construction du niveau remonte le contraste et la saturation, puis applique un
+masque flou à 4 voisins. Ça mord un peu dans le détail fin : c'est le prix
+assumé d'un décor qui se lit d'un coup d'œil. Curseurs *Contraste du décor* et
+*Netteté du décor*.
+
+**3. Les personnages.** Il faut le dire franchement : **le héros est peint en
+24×30 pixels**, il n'y a pas un détail de plus dans la planche. On ne peut donc
+pas en « révéler » ; on peut seulement mieux le montrer. Au premier affichage,
+une planche agrandie est fabriquée une fois pour toutes :
+
+- **EPX (×2) ou Scale3x (×3)** : deux algorithmes de pixel art qui cassent
+  l'escalier des diagonales en demi-marches **sans jamais flouter** — les bords
+  restent durs, la silhouette se lit mieux ;
+- contraste et saturation légèrement remontés (0,22, pas plus : au-delà le
+  capuchon s'écrase en noir) ;
+- un **contour sombre** d'un pixel d'origine, pour qu'il se détache du sol
+  quelle que soit la salle.
+
+Les planches d'ennemis et de cadavres reçoivent le même agrandissement, en une
+passe sur la planche entière, mais **sans contour** : il tomberait dans la
+gouttière d'un pixel entre deux cadres, qui n'est jamais dessinée.
+
+Tout cela ne sert que si l'agrandissement tombe juste (`z` vaut 2 ou 3) ; sinon
+on retombe sur la planche d'origine, qui reste parfaitement nette. Réglage
+*Héros en haute définition*.
+
 ## Structure
 
 Fichier unique HTML/JS/Canvas 2D (~1 Mo). Les assets pixel art sont des atlas

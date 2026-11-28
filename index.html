@@ -122,7 +122,11 @@ const cv=document.getElementById('c'),gctx=cv.getContext('2d',{alpha:false}),hc=
 let ctx=gctx;const PX=2,BW=480,BH=320;
 const W=960,H=640,WALL=64,DOOR=40;
 const R={x:WALL,y:WALL,w:W-2*WALL,h:H-2*WALL};R.r=R.x+R.w;R.b=R.y+R.h;R.cx=R.x+R.w/2;R.cy=R.y+R.h/2;
-let K=1,HK=1,EDOPEN=false;const EDW=330;   // largeur du panneau de l'editeur
+let K=1,HK=1,GK=1,RS=1,RENDU=1,RSCAP=3,EDOPEN=false;const EDW=330;
+/* RS doit DIVISER z, sinon le navigateur reagrandit d'un facteur fractionnaire
+   et on retrouve les pixels de tailles inegales. On prend donc le plus grand
+   diviseur de z qui tienne sous le plafond. */
+function divz(z,cap){let d=Math.min(z,cap);while(d>1&&z%d)d--;return Math.max(1,d);}   // largeur du panneau de l'editeur
 /* ---------- MISE A L'ECHELLE ----------
    Deux regles, et le rendu cesse d'etre flou.
 
@@ -145,9 +149,18 @@ function resize(){
   const cssW=BW*z/dpr,cssH=BH*z/dpr;
   for(const c of[cv,hc]){c.style.width=cssW+'px';c.style.height=cssH+'px';
     c.style.marginLeft=(EDOPEN?EDW/2:0)+'px';}
-  cv.width=BW;cv.height=BH;
+  /* Le jeu etait rendu dans un tampon de 480x320 puis agrandi par le
+     navigateur : tout ce qui n'est pas du pixel art colle (balles, lueurs,
+     rayons, particules, textes dans la scene) y perdait sa finesse, et un
+     gros z donnait de grosses marches d'escalier. Le canvas du jeu passe
+     donc a la resolution reelle de l'ecran, comme le HUD. Les sprites et le
+     decor, eux, restent agrandis d'un facteur ENTIER au plus proche voisin :
+     ils gardent exactement leur nettete d'avant.
+     T.rendu=0 remet l'ancien tampon pour les machines lentes.          */
+  RS=RENDU===0?1:divz(z,RENDU===2?z:RSCAP);   // 0 : ancien tampon · 1 : auto · 2 : maximum
+  cv.width=BW*RS;cv.height=BH*RS;
   hc.width=BW*z;hc.height=BH*z;
-  K=z;HK=z/PX;                      // HK : unites monde -> pixels du HUD
+  K=z;HK=z/PX;GK=RS/PX;             // HK/GK : unites monde -> pixels du HUD / du jeu
   document.getElementById('rot').style.display=innerHeight>innerWidth?'flex':'none';
 }
 addEventListener('resize',resize);resize();
@@ -155,7 +168,7 @@ addEventListener('resize',resize);resize();
 const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* ---------- RÉGLAGES (game feel) ---------- */
-const DEF={speed:250,accel:13,friction:17,rate:5.1,tearSpeed:430,range:.6,inherit:.85,tearSize:1,aim:'4',kb:140,shake:0,hitstop:1,kick:.5,fx:1,glow:1,vign:.85,move:'classique',rattrap:1,contour:1,dmgX:1,god:0,useEd:0,useEdF:0,hitbox:0,enemySpeed:1,density:1,bulletSpeed:1,focus:0,showHit:1};
+const DEF={speed:250,accel:13,friction:17,rate:5.1,tearSpeed:430,range:.6,inherit:.85,tearSize:1,aim:'4',kb:140,shake:0,hitstop:1,kick:.5,fx:1,glow:1,vign:.85,move:'classique',rattrap:1,contour:1,rendu:1,punch:.65,net:.55,hd:1,dmgX:1,god:0,useEd:0,useEdF:0,hitbox:0,enemySpeed:1,density:1,bulletSpeed:1,focus:0,showHit:1};
 /* ---------- SENSATIONS DE DEPLACEMENT ----------
    accel et friction sont des taux exponentiels : la vitesse rejoint sa cible
    a 1-e^(-taux*dt). Plus le taux est haut, plus le demarrage et l'arret sont
@@ -181,7 +194,11 @@ function appliqueMove(k){
 }
 let T=Object.assign({},DEF);
 try{Object.assign(T,JSON.parse(localStorage.getItem('larmes-T')||'{}'));}catch(e){}
-function saveT(){try{localStorage.setItem('larmes-T',JSON.stringify(T));}catch(e){}}
+// le reglage de nettete est relu ici : resize() tourne avant que T existe
+RENDU=T.rendu===undefined?1:T.rendu;resize();
+function saveT(){try{localStorage.setItem('larmes-T',JSON.stringify(T));}catch(e){}
+  const r=T.rendu===undefined?1:T.rendu;
+  if(r!==RENDU){RENDU=r;RSCAP=3;resize();}}
 const SL=[
  ['Joueur'],
  ['speed','Vitesse',120,420,5],
@@ -204,6 +221,11 @@ const SL=[
  ['glow','Lueur des projectiles',0,2,.1],
  ['vign','Vignette et lumière',0,1.4,.05],
  ['contour','Contour des salles',0,1,1],
+ ['Image'],
+ ['rendu'],
+ ['punch','Contraste du décor',0,1.5,.05],
+ ['net','Netteté du décor',0,1.5,.05],
+ ['hd','Héros en haute définition',0,1,1],
  ['Ennemis'],
  ['enemySpeed','Vitesse des ennemis',.4,1.8,.05],
  ['Bullet hell'],
@@ -212,13 +234,34 @@ const SL=[
  ['focus','Ralenti en tirant (précision)',0,.7,.05],
  ['showHit','Afficher le point d’impact',0,1,1]
 ];
+/* Les curseurs de contraste et de nettete agissent sur une image mise en
+   cache : il faut vider le cache et refaire le decor de la salle pour voir
+   le changement tout de suite. */
+function majDecor(){
+  try{
+    for(const q in GRC)delete GRC[q];
+    if(typeof floor!=='undefined'&&floor&&floor.list)for(const r of floor.list)r.gfx=null;
+    if(typeof cur!=='undefined'&&cur&&typeof buildRoomGfx==='function')buildRoomGfx();
+  }catch(e){}
+}
 const panel=document.getElementById('panel'),pbody=document.getElementById('pbody'),cp=document.getElementById('cp');
 function buildPanel(){
   pbody.innerHTML='';
   for(const s of SL){
     if(s.length===1&&s[0]!=='aim'){const h=document.createElement('h3');h.textContent=s[0];pbody.appendChild(h);continue;}
     const row=document.createElement('div');row.className='row';
-    if(s[0]==='aim'){
+    if(s[0]==='rendu'){
+      row.innerHTML='<label><span>Netteté du rendu</span></label><div class="seg"></div>';
+      const seg=row.querySelector('.seg');
+      [[1,'Auto'],[2,'Maximum'],[0,'Rapide']].forEach(([v,t])=>{
+        const b=document.createElement('button');b.textContent=t;
+        if((T.rendu===undefined?1:T.rendu)===v)b.className='on';
+        b.title=v===1?'suit l\u2019écran, et redescend d\u2019un cran si ça rame'
+               :v===2?'un pixel de canvas par pixel d\u2019écran, le plus net'
+               :'ancien rendu 480×320, pour les machines lentes';
+        b.onclick=()=>{T.rendu=v;saveT();buildPanel();};seg.appendChild(b);
+      });
+    }else if(s[0]==='aim'){
       row.innerHTML='<label><span>Directions de tir</span></label><div class="seg"></div>';
       const seg=row.querySelector('.seg');
       [['4','4 (comme Isaac)'],['8','8'],['free','Libre']].forEach(([v,t])=>{
@@ -232,7 +275,8 @@ function buildPanel(){
       const inp=row.querySelector('input'),val=row.querySelector('b');
       inp.min=mn;inp.max=mx;inp.step=st;inp.value=T[k];
       const dec=st<1?(st<.1?2:1):0,show=()=>{val.textContent=(+T[k]).toFixed(dec);};show();
-      inp.oninput=()=>{T[k]=+inp.value;show();saveT();};
+      inp.oninput=()=>{T[k]=+inp.value;show();saveT();
+        if(k==='punch'||k==='net')majDecor();};
     }
     pbody.appendChild(row);
   }
@@ -1149,6 +1193,41 @@ const LEVELS=[
 ];
 function levelOf(n){return Math.min(LEVELS.length-1,Math.floor((n-1)/4));}
 const GRC={};
+/* ---------- CONTRASTE ET NETTETE DU DECOR ----------
+   Les planches de decor sont des WebP un peu mous : contrastes faibles,
+   contours amollis par la compression. On les retravaille UNE SEULE FOIS, a
+   la construction du niveau, donc ca ne coute rien par image.
+
+   ct : contraste + saturation autour du gris moyen.
+   sh : masque flou (unsharp) a 4 voisins. Il mord un peu dans le detail fin,
+        c'est le prix assume d'un decor qui se lit d'un coup d'oeil.      */
+function punchData(a,ct){
+  const k=1+ct*.42,sa=1+ct*.30;
+  for(let i=0;i<a.length;i+=4){
+    if(a[i+3]<8)continue;
+    let r=a[i],v=a[i+1],b=a[i+2];
+    const L=.299*r+.587*v+.114*b;
+    r=L+(r-L)*sa;v=L+(v-L)*sa;b=L+(b-L)*sa;
+    r=128+(r-128)*k;v=128+(v-128)*k;b=128+(b-128)*k;
+    a[i]=r<0?0:r>255?255:r;a[i+1]=v<0?0:v>255?255:v;a[i+2]=b<0?0:b>255?255:b;}
+}
+function punch(g,w,h,ct,sh){
+  if(!(ct>0)&&!(sh>0))return;
+  const d=g.getImageData(0,0,w,h),a=d.data;
+  if(ct>0)punchData(a,ct);
+  if(sh>0){
+    const src=new Uint8ClampedArray(a),am=sh*.85,w4=w*4;
+    for(let y=1;y<h-1;y++){
+      let i=(y*w+1)*4;
+      for(let x=1;x<w-1;x++,i+=4){
+        if(src[i+3]<8)continue;
+        for(let c2=0;c2<3;c2++){
+          const p=i+c2,moy=(src[p-4]+src[p+4]+src[p-w4]+src[p+w4])*.25;
+          const v=src[p]+(src[p]-moy)*am;
+          a[p]=v<0?0:v>255?255:v;}}}
+  }
+  g.putImageData(d,0,0);
+}
 function graded(art,grade){
   const k=art+grade;if(GRC[k])return GRC[k];
   const im=ROOMS[art].im,c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const g=c.getContext('2d');g.drawImage(im,0,0);
@@ -1162,6 +1241,7 @@ function graded(art,grade){
       else if(grade==='white'){const l2=255-(255-L)*.4;r=l2*.8+r*.2;gg=l2*.8+gg*.2;b=l2*.82+b*.18;}
       a[i]=Math.min(255,r);a[i+1]=Math.min(255,gg);a[i+2]=Math.min(255,b);}
     g.putImageData(d,0,0);}
+  punch(g,c.width,c.height,T.punch,T.net);
   return GRC[k]=c;
 }
 const FOOT={bed:[.1,.08,.9,.95],front:[.14,.62,.86,1],iv:[.3,.8,.7,1],plant:[.2,.7,.8,1]};
@@ -3315,10 +3395,139 @@ function spRot(k){return spRotQ(k,1);}
 const HPI=loadImg(RM.hp.img),PLI=loadImg(RM.hp.plant),RUGI=loadImg(RM.rug);const ST={img:loadImg(RM.stains.img),r:RM.stains.r};
 let charIdx=0;try{charIdx=(+localStorage.getItem('larmes-char')||0)%CH.length;}catch(e){}
 function ready(){return[MAPI,NI,...Object.values(MBI),WI,SPI,HPI,PLI,RUGI,...CH.map(c=>c.img),FX.img,ST.img,ENI,XI,...ROOMS.map(r=>r.im)].every(i=>i.complete&&i.naturalWidth>0);}
+/* ---------- PLANCHE DU HEROS EN HAUTE DEFINITION ----------
+   Le heros est peint en 24x30 pixels : il n'y a pas un detail de plus dans
+   la planche d'origine. Pour qu'il soit net ET lisible sur un grand ecran on
+   en fabrique une version agrandie, une seule fois, au premier affichage :
+
+     1. EPX (x2) ou Scale3x (x3). Ces deux algorithmes de pixel art cassent
+        l'escalier des diagonales en demi-marches sans jamais flouter : les
+        bords restent durs, la silhouette se lit mieux.
+     2. Contraste et saturation remontes, comme sur le decor.
+     3. Un contour sombre d'un pixel d'origine, pour qu'il se detache du sol
+        quelle que soit la salle.
+
+   On ne s'en sert que si l'agrandissement tombe JUSTE (RS vaut 2 ou 3) ;
+   sinon on retombe sur la planche d'origine, qui reste parfaitement nette. */
+function agrandirPx(sd,sw,sh,N){
+  const dw=sw*N,dh=sh*N,out=new Uint8ClampedArray(dw*dh*4);
+  const cle=(x,y)=>{ if(x<0)x=0;else if(x>=sw)x=sw-1; if(y<0)y=0;else if(y>=sh)y=sh-1;
+    const i=(y*sw+x)*4;
+    // un pixel transparent est un pixel transparent, quelle que soit sa couleur
+    return sd[i+3]<8?-1:(sd[i]*16777216+sd[i+1]*65536+sd[i+2]*256+sd[i+3]); };
+  const pose=(dx,dy,sx,sy)=>{ if(sx<0)sx=0;else if(sx>=sw)sx=sw-1; if(sy<0)sy=0;else if(sy>=sh)sy=sh-1;
+    const si=(sy*sw+sx)*4,di=(dy*dw+dx)*4;
+    out[di]=sd[si];out[di+1]=sd[si+1];out[di+2]=sd[si+2];out[di+3]=sd[si+3]; };
+  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){
+    const E=cle(x,y),A=cle(x,y-1),B=cle(x+1,y),C=cle(x-1,y),D=cle(x,y+1);
+    if(N===2){
+      let p1=[x,y],p2=[x,y],p3=[x,y],p4=[x,y];
+      if(C===A&&C!==D&&A!==B)p1=[x-1,y];
+      if(A===B&&A!==C&&B!==D)p2=[x+1,y];
+      if(D===C&&D!==B&&C!==A)p3=[x-1,y];
+      if(B===D&&B!==A&&D!==C)p4=[x,y+1];
+      pose(x*2,y*2,p1[0],p1[1]);pose(x*2+1,y*2,p2[0],p2[1]);
+      pose(x*2,y*2+1,p3[0],p3[1]);pose(x*2+1,y*2+1,p4[0],p4[1]);
+      continue;}
+    // Scale3x : memes regles, un cran plus fin, avec les diagonales en garde-fou
+    const AA=cle(x-1,y-1),CC=cle(x+1,y-1),GG=cle(x-1,y+1),II=cle(x+1,y+1);
+    const o=[[x,y],[x,y],[x,y],[x,y],[x,y],[x,y],[x,y],[x,y],[x,y]];
+    if(C===A&&C!==D&&A!==B)o[0]=[x-1,y];
+    if((C===A&&C!==D&&A!==B&&E!==CC)||(A===B&&A!==C&&B!==D&&E!==AA))o[1]=[x,y-1];
+    if(A===B&&A!==C&&B!==D)o[2]=[x+1,y];
+    if((D===C&&D!==B&&C!==A&&E!==AA)||(C===A&&C!==D&&A!==B&&E!==GG))o[3]=[x-1,y];
+    if((A===B&&A!==C&&B!==D&&E!==II)||(B===D&&B!==A&&D!==C&&E!==CC))o[5]=[x+1,y];
+    if(D===C&&D!==B&&C!==A)o[6]=[x-1,y];
+    if((B===D&&B!==A&&D!==C&&E!==GG)||(D===C&&D!==B&&C!==A&&E!==II))o[7]=[x,y+1];
+    if(B===D&&B!==A&&D!==C)o[8]=[x+1,y];
+    for(let k=0;k<9;k++)pose(x*3+k%3,y*3+((k/3)|0),o[k][0],o[k][1]);
+  }
+  return out;
+}
+/* contour sombre : on noircit les pixels vides qui touchent le sprite */
+function cerner(a,w,h,ep,al){
+  const src=new Uint8ClampedArray(a);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=(y*w+x)*4;
+    if(src[i+3]>=8)continue;
+    let pres=false;
+    for(let dy=-ep;dy<=ep&&!pres;dy++)for(let dx=-ep;dx<=ep;dx++){
+      const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;
+      if(src[(ny*w+nx)*4+3]>=128){pres=true;break;}}
+    if(pres){a[i]=12;a[i+1]=7;a[i+2]=14;a[i+3]=al;}
+  }
+}
+const HDC=document.createElement('canvas'),HDG=HDC.getContext('2d',{willReadFrequently:true});
+function plancheHD(c,N){
+  if(c.hd&&c.hd.n===N)return c.hd;
+  const im=c.img;
+  if(!im||!im.complete||!im.naturalWidth)return null;
+  // tous les cadres, sans doublon : plusieurs animations partagent les memes
+  const uniq={};for(const k in c.anims)for(const f of c.anims[k])uniq[f.join(',')]=f;
+  const cles=Object.keys(uniq),M=N;                       // marge = 1 pixel d'origine
+  let lx=0,ly=0,lh=0,LW=1024;
+  const plan={};
+  for(const k of cles){const f=uniq[k],w=f[2]*N+2*M,h=f[3]*N+2*M;
+    if(lx+w>LW){lx=0;ly+=lh+1;lh=0;}
+    plan[k]=[lx,ly,w,h];lx+=w+1;if(h>lh)lh=h;}
+  const HH=ly+lh+1;
+  const out=document.createElement('canvas');out.width=LW;out.height=HH;
+  const g=out.getContext('2d');g.imageSmoothingEnabled=false;
+  for(const k of cles){
+    const f=uniq[k],[dx,dy,dw,dh]=plan[k];
+    HDC.width=f[2];HDC.height=f[3];
+    HDG.clearRect(0,0,f[2],f[3]);HDG.imageSmoothingEnabled=false;
+    HDG.drawImage(im,f[0],f[1],f[2],f[3],0,0,f[2],f[3]);
+    const d0=HDG.getImageData(0,0,f[2],f[3]);
+    punchData(d0.data,T.hdct===undefined?.22:T.hdct);      // contraste leger, sans masque flou
+    const big=agrandirPx(d0.data,f[2],f[3],N);
+    // on recopie dans un tampon marge, puis on cerne
+    const d1=new Uint8ClampedArray(dw*dh*4);
+    for(let y=0;y<f[3]*N;y++)
+      d1.set(big.subarray(y*f[2]*N*4,(y+1)*f[2]*N*4),((y+M)*dw+M)*4);
+    cerner(d1,dw,dh,1,205);
+    const idat=new ImageData(d1,dw,dh);
+    HDC.width=dw;HDC.height=dh;HDG.putImageData(idat,0,0);
+    g.drawImage(HDC,dx,dy);
+  }
+  return c.hd={n:N,img:out,r:plan,m:M};
+}
+function hdOk(){return T.hd!==0&&(RS===2||RS===3);}
+/* Meme traitement pour les planches d'ennemis et de cadavres, mais en une
+   seule passe sur toute la planche : les cadres y sont separes d'un pixel
+   transparent, et EPX n'ecrit jamais hors de la case du pixel qu'il lit,
+   donc rien ne deborde d'un sprite sur son voisin. Pas de contour ici : il
+   tomberait dans la gouttiere entre deux cadres, qui n'est jamais dessinee. */
+function atlasHD(img,N){
+  if(!img||!img.complete||!img.naturalWidth)return null;
+  if(img.__hd!==undefined&&img.__hd&&img.__hd.n===N)return img.__hd.c;
+  if(img.__hd===null)return null;
+  const w=img.naturalWidth,h=img.naturalHeight;
+  if(w*h>420000){img.__hd=null;return null;}      // planche trop lourde : on laisse
+  try{
+    HDC.width=w;HDC.height=h;HDG.clearRect(0,0,w,h);HDG.imageSmoothingEnabled=false;
+    HDG.drawImage(img,0,0);
+    const d=HDG.getImageData(0,0,w,h);
+    punchData(d.data,.18);
+    const big=agrandirPx(d.data,w,h,N);
+    const o=document.createElement('canvas');o.width=w*N;o.height=h*N;
+    o.getContext('2d').putImageData(new ImageData(big,w*N,h*N),0,0);
+    img.__hd={n:N,c:o};return o;
+  }catch(e){img.__hd=null;return null;}
+}
 function drawFrame(c,f,x,y,sx=1,sy=1){
   const w=f[2]*PX,h=f[3]*PX;
   ctx.save();ctx.translate(Math.round(x/2)*2,Math.round(y/2)*2);if(sx!==1||sy!==1)ctx.scale(sx,sy);
-  ctx.drawImage(c.img,f[0],f[1],f[2],f[3],-Math.round(w/4)*2,-h,w,h);ctx.restore();
+  const dx=-Math.round(w/4)*2;
+  let fait=false;
+  if(hdOk()){
+    const hd=plancheHD(c,RS);
+    const r=hd&&hd.r[f.join(',')];
+    // la marge du contour deborde d'un pixel d'origine de chaque cote
+    if(r){ctx.drawImage(hd.img,r[0],r[1],r[2],r[3],dx-PX,-h-PX,w+2*PX,h+2*PX);fait=true;}
+  }
+  if(!fait)ctx.drawImage(c.img,f[0],f[1],f[2],f[3],dx,-h,w,h);
+  ctx.restore();
 }
 
 /* ---------- ENNEMIS EN PIXEL ART (thème : The Last Dose) ---------- */
@@ -3438,7 +3647,12 @@ const EN={"img":"data:image/webp;base64,UklGRvbAAABXRUJQVlA4TOrAAAAv/wEYEE1AaCTJ
 const ENI=new Image();ENI.src=EN.img;
 function drawEn(fr,x,y,flip,al){
   const w=fr[2]*PX,h=fr[3]*PX;ctx.save();ctx.translate(Math.round(x/2)*2,Math.round(y/2)*2);if(flip)ctx.scale(-1,1);
-  if(al!==undefined)ctx.globalAlpha=al;ctx.drawImage(fr[4]===2?CADI:(fr[4]?NI:ENI),fr[0],fr[1],fr[2],fr[3],-Math.round(w/4)*2,-h,w,h);ctx.restore();}
+  if(al!==undefined)ctx.globalAlpha=al;
+  const src=fr[4]===2?CADI:(fr[4]?NI:ENI),dx=-Math.round(w/4)*2;
+  const hd=hdOk()?atlasHD(src,RS):null;
+  if(hd)ctx.drawImage(hd,fr[0]*RS,fr[1]*RS,fr[2]*RS,fr[3]*RS,dx,-h,w,h);
+  else ctx.drawImage(src,fr[0],fr[1],fr[2],fr[3],dx,-h,w,h);
+  ctx.restore();}
 function walkFr(S,dx,dy){if(Math.abs(dx)>Math.abs(dy)*1.1)return[S.walk[1],dx<0];return[S.walk[dy<0?2:0],false];}
 // rotations (16 directions) d'un sprite de l'atlas, base = angle où il pointe
 const ROTC={};
@@ -3576,7 +3790,7 @@ function drawItem(){
   if(Math.random()<.2)parts.push({x:item.x+rnd(-18,18),y:item.y-10+rnd(-10,10),vx:0,vy:-30,life:.6,max:.6,col:'#ffe9a8',size:2});
 }
 function render(){
-  ctx=gctx;ctx.setTransform(1/PX,0,0,1/PX,0,0);ctx.imageSmoothingEnabled=false;
+  ctx=gctx;ctx.setTransform(GK,0,0,GK,0,0);ctx.imageSmoothingEnabled=false;
   hctx.setTransform(1,0,0,1,0,0);hctx.clearRect(0,0,hc.width,hc.height);
   hctx.setTransform(HK,0,0,HK,0,0);hctx.imageSmoothingEnabled=false;
   ctx.fillStyle='#0e0b12';ctx.fillRect(0,0,W,H);
@@ -5112,7 +5326,7 @@ function edUp(){
   if(ED.drag||ED.dragEdge||ED.peint)edUI();ED.drag=null;ED.dragEdge=null;ED.peint=0;}
 /* ---------- rendu ---------- */
 function edRender(){
-  ctx=gctx;ctx.setTransform(1/PX,0,0,1/PX,0,0);ctx.imageSmoothingEnabled=false;
+  ctx=gctx;ctx.setTransform(GK,0,0,GK,0,0);ctx.imageSmoothingEnabled=false;
   ctx.fillStyle='#0e0b12';ctx.fillRect(0,0,W,H);
   const r=ED.cur,B=edBounds();
   try{ctx.drawImage(graded(r.art,''),0,0,960,640);}catch(e){}
@@ -5212,8 +5426,20 @@ edLoad();
 
 /* ---------- BOUCLE ---------- */
 let last=performance.now();
+/* Si la machine ne suit pas, on redescend d'un cran de resolution plutot que
+   de laisser tomber les images. On ne remonte jamais tout seul : une bascule
+   dans les deux sens donnerait un clignotement a chaque pic de charge. */
+let FT=0,FN=0;
+function veilleRendu(dt){
+  if(RENDU!==1||RS<=1||state!=='play')return;
+  FT+=dt;FN++;
+  if(FT<1.6)return;
+  const fps=FN/FT;FT=0;FN=0;
+  if(fps<46){RSCAP=divz(RS-1,RS-1);resize();}
+}
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
+  veilleRendu(dt);
   if(ED.on){if(loaded)edRender();requestAnimationFrame(loop);return;}
   if(state==='play'&&!paused){
     if(hitstop>0&&T.hitstop>0)hitstop-=dt/T.hitstop;else{hitstop=0;update(dt);}
@@ -5297,7 +5523,7 @@ window.__ld={ledge(x,y){return onLedge(x,y)},floor2(f){startFloor(f);return floo
     synRares:Object.entries(vuS).filter(([k,v])=>v<=n*.01).map(([k,v])=>k+' ('+v+')'),
     dpsParArme:Object.fromEntries(Object.entries(dpsAvec).map(([k,v])=>[k,med(v)]))
   };
-},videProps(){const n=props.length;props.length=0;return n},get interceptions(){return BOUCN},get balles(){const h=hb();return eproj.map(b=>({d:Math.round(Math.hypot(b.x-h.x,b.y-h.y)),r:b.r,w:b.wait||0}))},get facing(){return[+(P.fx||0).toFixed(2),+(P.fy||0).toFixed(2)]},tirSur(dx,dy){const m=Math.hypot(dx,dy)||1,h=hb();eproj.push({x:h.x+dx/m*42,y:h.y+dy/m*42,vx:-dx/m*150,vy:-dy/m*150,r:7,life:9,age:0,kind:'tear',k:'orb'});return eproj.length},get bouclier(){return{n:stats.bouclier|0,r:BOUC_R,angle:+BOUC_A.toFixed(2),actif:+(P.boucT||0).toFixed(2)}},get kick(){return{x:Math.round(kick.x),y:Math.round(kick.y)}},get hitstop(){return +hitstop.toFixed(3)},get shells(){return shells.length},edOut:{annuler:()=>edAnnuler(),refaire:()=>edRefaire(),suppr:()=>edSupprSous(),dup:()=>edDupliquerSous(),pousse:(x,y)=>edPousser(x,y),miroir:()=>edMiroir(),semer:n=>edSemer(n),bordure:()=>edBordure(),pile:()=>[EDUNDO.length,EDREDO.length]},statOf(k){return stats[k]||0},set(k,v){T[k]=v;return T[k]},get T(){return JSON.parse(JSON.stringify(T))},get armes(){return WKEYS.slice()},aimDir(x,y){const m=Math.hypot(x,y)||1;P.fx=x/m;P.fy=y/m;return[P.fx,P.fy]},setInv(v){P.inv=v;return P.inv},bomb(){return jetBombe()},get bombes(){return bombes.map(b=>({x:Math.round(b.x),y:Math.round(b.y),rad:Math.round(b.rad),t:+b.t.toFixed(2)}))},get nbBombes(){return stats.bombs|0},setBombes(v){stats.bombs=v;return stats.bombs},pat(nom,n){eproj.length=0;const x=R.cx,y=R.cy;if(nom==='ring')ring(x,y,n,120,Math.random()*6.28,'tear');else if(nom==='curve')curveRing(x,y,n,120,0,1.2,'tear');else if(nom==='burst')burstRing(x,y,n,60,.5,120,'tear');else if(nom==='flower')flower(x,y,n,3,110,0,'tear');else if(nom==='wall')wall('t',120,'tear');const a=eproj.map(b=>(b.vx||b.vy)?Math.atan2(b.vy,b.vx):(b.go!==undefined&&typeof b.go==='number'?b.go:Math.atan2(b.y-y,b.x-x))).sort((p,q)=>p-q);let gmax=0;for(let i=0;i<a.length;i++){const d=(i===a.length-1?a[0]+6.2832:a[i+1])-a[i];if(d>gmax)gmax=d;}return{n:eproj.length,trou:+gmax.toFixed(2),xs:eproj.map(b=>Math.round(b.x))};},forceTransf(n){return forceTransf(n)},get skin(){return trSkin()},levels(){return LEVELS.map(l=>({name:l.name,w:l.w}))},diagContact(){if(!enemies.length)return null;const e=enemies[0],h=hb();return{grace:+(e.grace||0).toFixed(2),inv:!!e.inv,z:Math.round(e.z||0),r:e.r,d:Math.round(Math.hypot(e.x-h.x,(e.y-e.r*.4)-h.y)),seuil:Math.round(e.r*.75+HB_R),hb:{x:Math.round(h.x),y:Math.round(h.y)},e:{x:Math.round(e.x),y:Math.round(e.y)}}},get shots(){return SHOTS},get flags(){return{carcasse:stats.carcasse|0,frenzy:stats.frenzy|0,meute:stats.meute|0,puppet:stats.puppet|0,phenix:stats.phenix|0}},enemyAt(){return enemies.length?{x:Math.round(enemies[0].x),y:Math.round(enemies[0].y),hp:Math.round(enemies[0].hp),r:Math.round(enemies[0].r)}:null},hp(){return P.hp},setHp(v){P.hp=v;return P.hp},hit(){P.inv=0;hurt(99,P.x+40,P.y);return P.hp},esc(){return +((stats.puppet?.72:1)*((stats.slowmo&&P.firing)?.55:1)).toFixed(2)},spawn(t,x,y){const e=mk(t,x,y);if(floor&&floor.mapMode){e.room=cur;e.home={x:R.x,r:R.r,y:R.y,b:R.b};}enemies.push(e);return enemies.length},enemyHp(){return enemies.length?Math.round(enemies[0].hp):null},get transf(){return trOn.slice()},get teinte(){return trTeinte()},transfList(){return TRANSF.map(t=>({n:t.n,tag:t.tag,need:t.need}))},salve(w){P.weapon=w;P.arms[w]=P.arms[w]||1;const n0=tears.length;shoot(1,0);const s=tears.slice(n0).map(t=>({a:+Math.atan2(t.vy,t.vx).toFixed(3),v:Math.round(Math.hypot(t.vx,t.vy)),life:+t.life.toFixed(2),wob:t.wob|0,pierce:t.pierce|0}));tears.length=n0;return s;},get stats(){return{dmg:+stats.dmg.toFixed(3),rateM:+stats.rateM.toFixed(3),speedM:+stats.speedM.toFixed(3),nAdd:stats.nAdd|0,fam:stats.fam|0,bounce:stats.bounce|0,orbit:stats.orbit|0}},drawItem(){newItem(0,0);return item?ITEMS[item.idx].n:null},giveAll(){for(let i=0;i<ITEMS.length;i++){ITEMS[i].f(stats);owned.push(i);}checkSyn();return owned.length},addProp(nom,w,h,block){const k='t'+Math.random().toString(36).slice(2,8);const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#c42a35';g.fillRect(0,0,w,h);g.fillStyle='#ffe9a8';g.fillRect(2,2,w-4,4);USER.props[k]={name:nom,src:c.toDataURL('image/webp',.9),w,h,block:block?1:0};UIMG['p:'+k]=loadImg(USER.props[k].src);userStore();return k;},propInfo(k){const u=USER.props[k];return u?{name:u.name,w:u.w,h:u.h,sc:u.sc||1,keep:!!u.keep,jeu:!!u.jeu,dims:propDims(k)}:null},setScale(k,v){USER.props[k].sc=v;userStore();return propDims(k)},setKeep(k,v){USER.props[k].keep=v?1:0;userStore();return !!USER.props[k].keep},fichierJeu(){return propsPersoFile()},gameProps(){return Object.keys(USER.props).filter(k=>USER.props[k].jeu)},owned(){return owned.slice()},get SYN(){return SYN.map(y=>({n:y.n}))},setItems(ns){owned=[];trOn=[];for(const nm of ns){const i=ITEMS.findIndex(x=>x.n===nm);if(i<0)return'INCONNU:'+nm;owned.push(i);}P.arms={};synOn=[];checkSyn();return synOn.slice()},itemNames(){return ITEMS.map(i=>i.n)},itagOf(n){return ITAG[n]||null},cols(){return props.map(p=>({k:p.k,deco:!!p.deco,x0:Math.round(p.col.x0),y0:Math.round(p.col.y0),x1:Math.round(p.col.x1),y1:Math.round(p.col.y1)}))},rot:{dims:(k,s)=>propDims(k,s),box:(k,x,y,s)=>{const m=makeProp(k,x,y,s);return{x0:Math.round(m.col.x0),y0:Math.round(m.col.y0),x1:Math.round(m.col.x1),y1:Math.round(m.col.y1)}},key:k=>rotK(k),press:()=>edRotate(),at:(x,y)=>{ED.mx=x;ED.my=y;}},ed:{open:()=>edOpen(),close:()=>edClose(),ui:()=>edUI(),down:(x,y,r)=>edDown(x,y,r),move:(x,y)=>edMove(x,y),up:()=>edUp(),set:(k,v)=>{ED[k]=v;edUI();}},floodT(n){for(let i=0;i<n;i++){const a=Math.random()*6.2832;tears.push({x:P.x+Math.cos(a)*rnd(10,120),y:P.y+Math.sin(a)*rnd(10,90),vx:Math.cos(a)*40,vy:Math.sin(a)*40,kind:'tear',age:0,life:9,z:16,dmg:1,r:7,bounce:0,ally:1});}return tears.length},flood(n){for(let i=0;i<n;i++){const a=Math.random()*6.2832;eproj.push({x:P.x+Math.cos(a)*rnd(10,120),y:P.y+Math.sin(a)*rnd(10,90),vx:Math.cos(a)*60,vy:Math.sin(a)*60,r:6,life:9,age:0,kind:'tear'});}return eproj.length},get sp(){const b=cv.getBoundingClientRect();return{x:b.left+(P.x-camX)/W*b.width,y:b.top+(P.y-camY)/H*b.height,s:b.width/W};},weapon(k){P.weapon=k;P.arms[k]=(P.arms[k]||0)+1;checkSyn();return synOn.slice()},ray(nb,a){fireRay(10,nb,P.x,P.y-14,a===undefined?(P.aimA||0):a);return lasers.filter(l=>l.ray).map(l=>l.pts.map(q=>[Math.round(q.x),Math.round(q.y)]))},boxes(){return props.filter(p=>p.obst).map(p=>{const c=p.art||p.col;return{x0:Math.round(c.x0),y0:Math.round(c.y0),x1:Math.round(c.x1),y1:Math.round(c.y1)}})},get R(){return{x:Math.round(R.x),y:Math.round(R.y),r:Math.round(R.r),b:Math.round(R.b)}},roll(){P.rollWant=true;return{cd:P.rollCd,t:P.rollT}},get rolling(){return{t:P.rollT||0,cd:P.rollCd||0,inv:P.inv||0}},get fams(){return fams.map(f=>f.role)},get rays(){return lasers.filter(l=>l.ray).map(l=>l.pts.length-1)},get occ(){const o=playerCache();return o?{top:Math.round(o.top),py:Math.round(P.y)}:null},obstacles(){return props.filter(p=>p.obst).length},get reactions(){return Object.keys(REACTSEEN)},get axes(){return{orbs:orbs.length,mines:mines.length,allies:allies.length,orbit:stats.orbit|0,mine:stats.mine|0,summon:stats.summon|0}},item(n){const i=ITEMS.findIndex(x=>x.n===n);if(i<0)return false;ITEMS[i].f(stats);owned.push(i);checkSyn();return true;},setArms(a){P.arms={};for(const k of a)P.arms[k]=(P.arms[k]||0)+1;synOn=[];for(const y of SYN)if(synOk(y))synOn.push(y.n);return synOn.slice();},get prof(){return prof()},get ED(){return ED},get USER(){return USER},get roomsCount(){return ROOMS.length},dose(v){stats.dose=v;},bullets(){return eproj.length},tears(){return tears.length},parts(){return parts.length},killRoom(){for(const e of enemies.slice())if(e.room===cur)killEnemy(e);},count(){return enemies.length},rooms(){return floor.list.map(r=>({id:r.id,type:r.type,cx:(r.w.x0+r.w.x1)/2,cy:(r.w.y0+r.w.y1)/2,cleared:r.cleared}))},tp(x,y){P.x=x;P.y=y;},get P(){return{x:P.x,y:P.y,area:cur&&cur.id,open:doorsOpen,n:enemies.length}},pill(){dropPill(P.x+40,P.y);dropPill(P.x-40,P.y);},exitRoom,get floor(){return floor},get cur(){return cur},get state(){return state},kill(){for(const e of enemies.slice())killEnemy(e);spawnQ=[];},setOpen(){doorsOpen=true;}};
+},get CH(){return CH},hd:(c,N)=>plancheHD(c,N),agrandir:(d,w,h,N)=>agrandirPx(d,w,h,N),get RS(){return RS},videProps(){const n=props.length;props.length=0;return n},get interceptions(){return BOUCN},get balles(){const h=hb();return eproj.map(b=>({d:Math.round(Math.hypot(b.x-h.x,b.y-h.y)),r:b.r,w:b.wait||0}))},get facing(){return[+(P.fx||0).toFixed(2),+(P.fy||0).toFixed(2)]},tirSur(dx,dy){const m=Math.hypot(dx,dy)||1,h=hb();eproj.push({x:h.x+dx/m*42,y:h.y+dy/m*42,vx:-dx/m*150,vy:-dy/m*150,r:7,life:9,age:0,kind:'tear',k:'orb'});return eproj.length},get bouclier(){return{n:stats.bouclier|0,r:BOUC_R,angle:+BOUC_A.toFixed(2),actif:+(P.boucT||0).toFixed(2)}},get kick(){return{x:Math.round(kick.x),y:Math.round(kick.y)}},get hitstop(){return +hitstop.toFixed(3)},get shells(){return shells.length},edOut:{annuler:()=>edAnnuler(),refaire:()=>edRefaire(),suppr:()=>edSupprSous(),dup:()=>edDupliquerSous(),pousse:(x,y)=>edPousser(x,y),miroir:()=>edMiroir(),semer:n=>edSemer(n),bordure:()=>edBordure(),pile:()=>[EDUNDO.length,EDREDO.length]},statOf(k){return stats[k]||0},set(k,v){T[k]=v;return T[k]},get T(){return JSON.parse(JSON.stringify(T))},get armes(){return WKEYS.slice()},aimDir(x,y){const m=Math.hypot(x,y)||1;P.fx=x/m;P.fy=y/m;return[P.fx,P.fy]},setInv(v){P.inv=v;return P.inv},bomb(){return jetBombe()},get bombes(){return bombes.map(b=>({x:Math.round(b.x),y:Math.round(b.y),rad:Math.round(b.rad),t:+b.t.toFixed(2)}))},get nbBombes(){return stats.bombs|0},setBombes(v){stats.bombs=v;return stats.bombs},pat(nom,n){eproj.length=0;const x=R.cx,y=R.cy;if(nom==='ring')ring(x,y,n,120,Math.random()*6.28,'tear');else if(nom==='curve')curveRing(x,y,n,120,0,1.2,'tear');else if(nom==='burst')burstRing(x,y,n,60,.5,120,'tear');else if(nom==='flower')flower(x,y,n,3,110,0,'tear');else if(nom==='wall')wall('t',120,'tear');const a=eproj.map(b=>(b.vx||b.vy)?Math.atan2(b.vy,b.vx):(b.go!==undefined&&typeof b.go==='number'?b.go:Math.atan2(b.y-y,b.x-x))).sort((p,q)=>p-q);let gmax=0;for(let i=0;i<a.length;i++){const d=(i===a.length-1?a[0]+6.2832:a[i+1])-a[i];if(d>gmax)gmax=d;}return{n:eproj.length,trou:+gmax.toFixed(2),xs:eproj.map(b=>Math.round(b.x))};},forceTransf(n){return forceTransf(n)},get skin(){return trSkin()},levels(){return LEVELS.map(l=>({name:l.name,w:l.w}))},diagContact(){if(!enemies.length)return null;const e=enemies[0],h=hb();return{grace:+(e.grace||0).toFixed(2),inv:!!e.inv,z:Math.round(e.z||0),r:e.r,d:Math.round(Math.hypot(e.x-h.x,(e.y-e.r*.4)-h.y)),seuil:Math.round(e.r*.75+HB_R),hb:{x:Math.round(h.x),y:Math.round(h.y)},e:{x:Math.round(e.x),y:Math.round(e.y)}}},get shots(){return SHOTS},get flags(){return{carcasse:stats.carcasse|0,frenzy:stats.frenzy|0,meute:stats.meute|0,puppet:stats.puppet|0,phenix:stats.phenix|0}},enemyAt(){return enemies.length?{x:Math.round(enemies[0].x),y:Math.round(enemies[0].y),hp:Math.round(enemies[0].hp),r:Math.round(enemies[0].r)}:null},hp(){return P.hp},setHp(v){P.hp=v;return P.hp},hit(){P.inv=0;hurt(99,P.x+40,P.y);return P.hp},esc(){return +((stats.puppet?.72:1)*((stats.slowmo&&P.firing)?.55:1)).toFixed(2)},spawn(t,x,y){const e=mk(t,x,y);if(floor&&floor.mapMode){e.room=cur;e.home={x:R.x,r:R.r,y:R.y,b:R.b};}enemies.push(e);return enemies.length},enemyHp(){return enemies.length?Math.round(enemies[0].hp):null},get transf(){return trOn.slice()},get teinte(){return trTeinte()},transfList(){return TRANSF.map(t=>({n:t.n,tag:t.tag,need:t.need}))},salve(w){P.weapon=w;P.arms[w]=P.arms[w]||1;const n0=tears.length;shoot(1,0);const s=tears.slice(n0).map(t=>({a:+Math.atan2(t.vy,t.vx).toFixed(3),v:Math.round(Math.hypot(t.vx,t.vy)),life:+t.life.toFixed(2),wob:t.wob|0,pierce:t.pierce|0}));tears.length=n0;return s;},get stats(){return{dmg:+stats.dmg.toFixed(3),rateM:+stats.rateM.toFixed(3),speedM:+stats.speedM.toFixed(3),nAdd:stats.nAdd|0,fam:stats.fam|0,bounce:stats.bounce|0,orbit:stats.orbit|0}},drawItem(){newItem(0,0);return item?ITEMS[item.idx].n:null},giveAll(){for(let i=0;i<ITEMS.length;i++){ITEMS[i].f(stats);owned.push(i);}checkSyn();return owned.length},addProp(nom,w,h,block){const k='t'+Math.random().toString(36).slice(2,8);const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#c42a35';g.fillRect(0,0,w,h);g.fillStyle='#ffe9a8';g.fillRect(2,2,w-4,4);USER.props[k]={name:nom,src:c.toDataURL('image/webp',.9),w,h,block:block?1:0};UIMG['p:'+k]=loadImg(USER.props[k].src);userStore();return k;},propInfo(k){const u=USER.props[k];return u?{name:u.name,w:u.w,h:u.h,sc:u.sc||1,keep:!!u.keep,jeu:!!u.jeu,dims:propDims(k)}:null},setScale(k,v){USER.props[k].sc=v;userStore();return propDims(k)},setKeep(k,v){USER.props[k].keep=v?1:0;userStore();return !!USER.props[k].keep},fichierJeu(){return propsPersoFile()},gameProps(){return Object.keys(USER.props).filter(k=>USER.props[k].jeu)},owned(){return owned.slice()},get SYN(){return SYN.map(y=>({n:y.n}))},setItems(ns){owned=[];trOn=[];for(const nm of ns){const i=ITEMS.findIndex(x=>x.n===nm);if(i<0)return'INCONNU:'+nm;owned.push(i);}P.arms={};synOn=[];checkSyn();return synOn.slice()},itemNames(){return ITEMS.map(i=>i.n)},itagOf(n){return ITAG[n]||null},cols(){return props.map(p=>({k:p.k,deco:!!p.deco,x0:Math.round(p.col.x0),y0:Math.round(p.col.y0),x1:Math.round(p.col.x1),y1:Math.round(p.col.y1)}))},rot:{dims:(k,s)=>propDims(k,s),box:(k,x,y,s)=>{const m=makeProp(k,x,y,s);return{x0:Math.round(m.col.x0),y0:Math.round(m.col.y0),x1:Math.round(m.col.x1),y1:Math.round(m.col.y1)}},key:k=>rotK(k),press:()=>edRotate(),at:(x,y)=>{ED.mx=x;ED.my=y;}},ed:{open:()=>edOpen(),close:()=>edClose(),ui:()=>edUI(),down:(x,y,r)=>edDown(x,y,r),move:(x,y)=>edMove(x,y),up:()=>edUp(),set:(k,v)=>{ED[k]=v;edUI();}},floodT(n){for(let i=0;i<n;i++){const a=Math.random()*6.2832;tears.push({x:P.x+Math.cos(a)*rnd(10,120),y:P.y+Math.sin(a)*rnd(10,90),vx:Math.cos(a)*40,vy:Math.sin(a)*40,kind:'tear',age:0,life:9,z:16,dmg:1,r:7,bounce:0,ally:1});}return tears.length},flood(n){for(let i=0;i<n;i++){const a=Math.random()*6.2832;eproj.push({x:P.x+Math.cos(a)*rnd(10,120),y:P.y+Math.sin(a)*rnd(10,90),vx:Math.cos(a)*60,vy:Math.sin(a)*60,r:6,life:9,age:0,kind:'tear'});}return eproj.length},get sp(){const b=cv.getBoundingClientRect();return{x:b.left+(P.x-camX)/W*b.width,y:b.top+(P.y-camY)/H*b.height,s:b.width/W};},weapon(k){P.weapon=k;P.arms[k]=(P.arms[k]||0)+1;checkSyn();return synOn.slice()},ray(nb,a){fireRay(10,nb,P.x,P.y-14,a===undefined?(P.aimA||0):a);return lasers.filter(l=>l.ray).map(l=>l.pts.map(q=>[Math.round(q.x),Math.round(q.y)]))},boxes(){return props.filter(p=>p.obst).map(p=>{const c=p.art||p.col;return{x0:Math.round(c.x0),y0:Math.round(c.y0),x1:Math.round(c.x1),y1:Math.round(c.y1)}})},get R(){return{x:Math.round(R.x),y:Math.round(R.y),r:Math.round(R.r),b:Math.round(R.b)}},roll(){P.rollWant=true;return{cd:P.rollCd,t:P.rollT}},get rolling(){return{t:P.rollT||0,cd:P.rollCd||0,inv:P.inv||0}},get fams(){return fams.map(f=>f.role)},get rays(){return lasers.filter(l=>l.ray).map(l=>l.pts.length-1)},get occ(){const o=playerCache();return o?{top:Math.round(o.top),py:Math.round(P.y)}:null},obstacles(){return props.filter(p=>p.obst).length},get reactions(){return Object.keys(REACTSEEN)},get axes(){return{orbs:orbs.length,mines:mines.length,allies:allies.length,orbit:stats.orbit|0,mine:stats.mine|0,summon:stats.summon|0}},item(n){const i=ITEMS.findIndex(x=>x.n===n);if(i<0)return false;ITEMS[i].f(stats);owned.push(i);checkSyn();return true;},setArms(a){P.arms={};for(const k of a)P.arms[k]=(P.arms[k]||0)+1;synOn=[];for(const y of SYN)if(synOk(y))synOn.push(y.n);return synOn.slice();},get prof(){return prof()},get ED(){return ED},get USER(){return USER},get roomsCount(){return ROOMS.length},dose(v){stats.dose=v;},bullets(){return eproj.length},tears(){return tears.length},parts(){return parts.length},killRoom(){for(const e of enemies.slice())if(e.room===cur)killEnemy(e);},count(){return enemies.length},rooms(){return floor.list.map(r=>({id:r.id,type:r.type,cx:(r.w.x0+r.w.x1)/2,cy:(r.w.y0+r.w.y1)/2,cleared:r.cleared}))},tp(x,y){P.x=x;P.y=y;},get P(){return{x:P.x,y:P.y,area:cur&&cur.id,open:doorsOpen,n:enemies.length}},pill(){dropPill(P.x+40,P.y);dropPill(P.x-40,P.y);},exitRoom,get floor(){return floor},get cur(){return cur},get state(){return state},kill(){for(const e of enemies.slice())killEnemy(e);spawnQ=[];},setOpen(){doorsOpen=true;}};
 requestAnimationFrame(loop);
 })();
 </script>
