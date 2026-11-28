@@ -39,16 +39,50 @@ donc une division régulière laissait des échardes du voisin, et un filtre
 pixel. La bonne méthode : **dilater le masque de 2 px pour recoller les
 morceaux proches, garder le plus gros bloc, puis revenir au masque d'origine**.
 
-| Niveau | Nouvelles créatures |
+### Un univers par étage
+
+Les vagues mélangeaient les deux bestiaires : un spectre abstrait au milieu de
+la rue, une infirmière dans les égouts. Chaque étage ne tire plus que dans son
+monde, et `LEVELS[].w` est la seule source de vérité.
+
+| Niveau | Habitants, et eux seuls |
 |---|---|
-| 1 · La Rue | toxicomane, policier zombifié, prisonnier |
-| 2 · La Rechute | prisonnier, pyromane, toxicomane, brute, policier |
-| 3 · Le Centre | infirmière, infecté, médecin, drone médical |
-| 4 · L'Overdose | expérimenté, chien de labo, drone, gazeur, araignée |
-| 5 · Le Manque | larve, rampeur, mutant, infecté, tentaculé, cracheur |
-| 6 · Le Néant | abomination, tentaculé, sniper, expérimenté |
-| 7 · La Toile | araignée, larve, rampeur, chien de labo, tentaculé |
-| 8 · Le Réveil | brute, sniper, abomination, mutant, gazeur, cracheur, pyromane |
+| 1 · La Rue | toxicomane, policier |
+| 2 · La Rechute | prisonnier, pyromane, brute, chien |
+| 3 · Le Centre | infirmière, combinaison étanche |
+| 4 · L'Overdose | chien de labo, expérimenté, drone, araignée |
+| 5 · Le Manque | larve, rampeur, infecté, mutant, cracheur, tentaculé |
+| 6 · Le Néant | rampeur, tentaculé, abomination |
+| 7 · La Toile | araignée, larve, rampeur, tentaculé |
+| 8 · Le Réveil | brute, sniper, pyromane, prisonnier |
+
+La Rue et Le Centre sont volontairement étroits — deux espèces chacun : un
+étage doit se reconnaître à ses habitants. Le décor suivait déjà la règle (le
+thème `rue` ne sort que du niveau 1), c'est le bestiaire qui dérivait.
+
+À forte dose la salle se garnit d'une créature de plus : elle est tirée dans
+le pool **de cet étage**, plus dans une liste d'abstractions.
+
+Les **hallucinations** — les silhouettes transparentes qui flottaient au-delà
+de 25 % de tolérance — ont été retirées : elles brouillaient la lecture du
+combat sans rien apporter.
+
+### L'apparition
+
+Un cercle qui grossissait ne disait rien. Maintenant, en une seconde :
+
+1. une **brèche** s'ouvre au sol, noire, bord incandescent qui bat ;
+2. deux **ondes** s'en écartent, cernées de noir pour tenir sur un sol clair ;
+3. une **colonne de lumière** chaude monte, avec un cœur clair ;
+4. des **braises** s'élèvent, chacune avec son ombre ;
+5. sur le dernier tiers la **silhouette sort de terre** — épaules, cou, tête,
+   liseré chaud, et deux yeux qui s'allument juste avant ;
+6. à l'arrivée : poussière au ras du sol, braises qui retombent, écrasement
+   de réception, secousse brève et un coup sec.
+
+Tout est procédural : aucune image, aucune allocation par frame, et les
+phases dérivent de `q.x/q.y`, donc deux brèches voisines ne battent pas
+ensemble.
 
 Elles apparaissent aussi dans la liste d'ennemis de l'éditeur et dans le bac à
 sable (section *Nouveaux ennemis*).
@@ -274,6 +308,17 @@ Une mort à moins de **70 px** d'un mur emploie la planche de droite (la variant
 sixième de sa hauteur, donc nettement plus de giclée sur le mur que de flaque
 au sol, et grossie de 15 %.
 
+Les **deux dernières lignes** de la planche (16 à 20, versions A et B) sont des
+éclaboussures fines et des traînées. Trop légères pour une mort, parfaites
+ailleurs :
+
+- un tir qui **blesse sans tuer** en laisse une, petite et tournée dans l'axe
+  du tir (62 % du temps) ;
+- une mort en sème deux à quatre de plus autour de la flaque principale.
+
+Mesuré : 2,6 s de tir sur une abomination qui survit → +702 pixels de sang au
+sol, aucune flaque.
+
 Deux curseurs permettent de doser : *densité des effets d'arme* et *lueur des
 projectiles*.
 
@@ -309,6 +354,13 @@ construction du niveau remonte le contraste et la saturation, puis applique un
 masque flou à 4 voisins. Ça mord un peu dans le détail fin : c'est le prix
 assumé d'un décor qui se lit d'un coup d'œil. Curseurs *Contraste du décor* et
 *Netteté du décor*.
+
+**2 bis. La vignette n'habille plus le héros.** La lumière chaude et
+l'assombrissement des bords servent à poser l'ambiance du décor ; sur le
+personnage ils ne faisaient que le noyer dans un coin sombre. Il est donc
+redessiné **après** la vignette. Une exception : quand un meuble le cache, on
+ne repasse pas — le fantôme et la tête nette ont déjà été dessinés plus haut,
+et le remettre entier annulerait la perspective du meuble.
 
 **3. Les personnages.** Il faut le dire franchement : **le héros est peint en
 24×30 pixels**, il n'y a pas un détail de plus dans la planche. On ne peut donc
