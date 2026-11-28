@@ -435,6 +435,7 @@ le navigateur.
 | Semer au hasard | *Semer ×6* ou *×14* |
 | Border la salle | *Border la salle* pose une rangée en haut et en bas |
 | Retourner la salle | *Miroir horizontal* (props, ennemis, zones et portes) |
+| Passer un prop devant | cliquer dessus : le dernier touché repasse au premier plan |
 | Dupliquer un prop | `Ctrl+D` avec la souris dessus |
 | Effacer un prop | `Suppr` avec la souris dessus |
 | Déplacer au pixel | flèches (`Maj` : quatre crans) |
@@ -445,6 +446,16 @@ le navigateur.
 La section *Raccourcis* du panneau liste tout cela dans l'éditeur. Chaque
 geste qui modifie la salle est photographié : la pile d'annulation garde
 quarante pas.
+
+### Le dernier prop touché passe devant
+
+Les props se dessinent triés par hauteur : un prop posé haut dans la salle
+passait derrière tout ce qui est plus bas, et devenait impossible à rattraper
+quand il finissait sous un meuble. Cliquer un prop le remet maintenant en fin
+de tableau — c'est lui que la détection trouve en premier — et le rendu de
+l'éditeur le sort du tri pour le poser tout devant. La rotation et la
+duplication le font aussi. En jeu, rien ne change : le tri par hauteur reste
+la règle.
 
 ### Taille d'un prop, avant et après la pose
 

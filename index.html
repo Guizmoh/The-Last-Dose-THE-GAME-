@@ -5338,7 +5338,9 @@ function edDupliquerSous(){
   if(!h)return false;
   edPhoto();
   const c=JSON.parse(JSON.stringify(h.list[h.i]));
-  c.x+=24;c.y+=14;h.list.push(c);edUI();return true;
+  c.x+=24;c.y+=14;h.list.push(c);
+  if(h.list===ED.cur.props)ED.pick=ED.cur.props.length-1;
+  edUI();return true;
 }
 function edPousser(dx,dy){
   const h=edHit(ED.mx,ED.my);
@@ -5379,6 +5381,17 @@ function edBordure(){
   edUI();
 }
 function edSnap(v){return ED.snap?Math.round(v/ED.snap)*ED.snap:Math.round(v);}
+/* Le dernier prop touche passe au premier plan. Deux choses a la fois :
+   on le remet en fin de tableau (c'est lui que edHit trouve en premier, et
+   il se dessine apres ses voisins de meme hauteur), et edRender le sort du
+   tri par profondeur pour le poser tout devant. Sans ca, impossible de
+   rattraper un prop glisse derriere un meuble plus bas. */
+function edDevant(i){
+  if(i<0||i>=ED.cur.props.length)return -1;
+  const o=ED.cur.props.splice(i,1)[0];
+  ED.cur.props.push(o);
+  return ED.pick=ED.cur.props.length-1;
+}
 function edHit(x,y){
   for(let i=ED.cur.enemies.length-1;i>=0;i--){const e=ED.cur.enemies[i];
     if(Math.hypot(e.x-x,e.y-y)<18)return{list:ED.cur.enemies,i};}
@@ -5405,8 +5418,10 @@ function edDown(px,py,right){
       ED.dragEdge=e;return;}}
   const h=edHit(px,py);
   if(right){if(h){edPhoto();h.list.splice(h.i,1);edUI();}return;}
-  if(h){edPhoto();ED.pick=(h.list===ED.cur.props)?h.i:-1;
-    ED.drag={list:h.list,i:h.i,dx:h.list[h.i].x-px,dy:h.list[h.i].y-py};edUI();return;}
+  if(h){edPhoto();
+    let hi=h.i;
+    if(h.list===ED.cur.props)hi=edDevant(h.i);else ED.pick=-1;
+    ED.drag={list:h.list,i:hi,dx:h.list[hi].x-px,dy:h.list[hi].y-py};edUI();return;}
   ED.pick=-1;
   edPhoto();
   if(ED.kind==='enemy')ED.cur.enemies.push({t:ED.selE,x:edSnap(px),y:edSnap(py)});
@@ -5435,7 +5450,7 @@ function edMove(px,py){
 function edRotate(){
   const h=edHit(ED.mx,ED.my);
   if(h&&h.list===ED.cur.props){
-    const o=h.list[h.i],[base,q]=rotK(o.k);
+    const i=edDevant(h.i),o=ED.cur.props[i],[base,q]=rotK(o.k);
     o.k=rotName(base,(q+1)%4);edUI();return'prop';}
   ED.rotQ=((ED.rotQ||0)+1)%4;ED.kind='prop';edStore();edUI();return'outil';
 }
@@ -5454,7 +5469,9 @@ function edRender(){
   room=ROOMS[r.art];
   const old={x:R.x,y:R.y,r:R.r,b:R.b};R.x=B.x;R.y=B.y;R.r=B.r;R.b=B.b;
   const list=[];
-  for(const o of r.props){const[w0,h0]=propDims(o.k,o.s);list.push({y:o.y,f:()=>drawProp({k:o.k,x:o.x,y:o.y,w:w0*PX,h:h0*PX})});}
+  r.props.forEach((o,i)=>{const[w0,h0]=propDims(o.k,o.s);
+    // 1e9 : le dernier touche passe devant tout, quelle que soit sa hauteur
+    list.push({y:i===ED.pick?1e9:o.y,f:()=>drawProp({k:o.k,x:o.x,y:o.y,w:w0*PX,h:h0*PX})});});
   for(const e of r.enemies)list.push({y:e.y,f:()=>{
     ctx.fillStyle='rgba(255,60,80,.3)';circle(e.x,e.y,16);
     ctx.strokeStyle='#ff3c50';ctx.lineWidth=2;ctx.beginPath();ctx.arc(e.x,e.y,16,0,6.3);ctx.stroke();
