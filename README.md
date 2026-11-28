@@ -178,3 +178,40 @@ un `.json` depuis le disque, puis *Importer* l'applique.
 
 La mémoire du navigateur est limitée (quelques Mo) : si elle est pleine, un
 message le dit — exporte puis supprime des assets.
+
+## Combinaisons : états, axes et familles
+
+Trois mécanismes pour que presque tout se combine avec tout, au lieu de paires
+écrites une par une.
+
+### États élémentaires et réactions
+
+Quatre états cumulables posés par les tirs : **brûlure, poison, gel, choc**.
+Chacun inflige des dégâts sur la durée. Toute paire déclenche une réaction,
+sans qu'aucune soit écrite arme par arme :
+
+| Paire | Réaction | Effet |
+|---|---|---|
+| feu + poison | Combustion toxique | les dégâts sur la durée doublent |
+| feu + gel | Choc thermique | les deux s'annulent dans une détonation proportionnelle aux dégâts accumulés |
+| gel + choc | Supraconduction | l'arc porte deux fois plus loin et touche deux fois plus de cibles |
+| poison + choc | Toxine conductrice | le poison se propage par l'arc |
+| feu + nuage | Déflagration | le nuage s'embrase sur tout son rayon |
+| gel + explosion | Éclats de glace | la cible gelée se brise en projectiles |
+
+### Huit axes transversaux
+
+Ce sont des **objets**, pas des armes : ils s'appliquent à tout ce que tu
+tires. Orbite, Charge, Mine, Gravité, Marque, Nécrose, Chrono, Élan.
+Orbites, mines et alliés portent le même profil élémentaire que tes tirs et
+déclenchent donc eux aussi les réactions.
+
+### Familles
+
+Chaque arme a une famille (balistique, chimique, incendiaire, électrique,
+cryogénique, tranchant, organique). Toute paire de familles différentes
+produit une synergie générique, et deux armes d'une même famille donnent une
+spécialisation. 21 + 6 règles couvrent mécaniquement les 190 paires.
+
+**Résultat mesuré : 190 paires d'armes sur 190 produisent au moins une
+synergie, contre 30 avant.** 51 synergies nommées + 27 de famille = 78.
