@@ -481,6 +481,42 @@ La section *Raccourcis* du panneau liste tout cela dans l'éditeur. Chaque
 geste qui modifie la salle est photographié : la pile d'annulation garde
 quarante pas.
 
+### Pièces, portes et murs automatiques
+
+Trois outils, un seul résultat : des rectangles dans `walls`, que le jeu
+transforme en obstacles. Rien de neuf côté moteur, seulement une façon plus
+rapide de les poser. Onglet *À poser → Pièces & portes*.
+
+| Outil | Geste | Effet |
+|---|---|---|
+| **Pièce** | tirer un rectangle | quatre murs : le contour, épaisseur réglable (6–48 px) |
+| **Pièce** | clic droit sur un mur | l'enlève |
+| **Porte** | clic sur un mur | y perce une ouverture, largeur réglable (24–160 px) |
+| **Détecter** | un bouton | déduit les murs du décor de fond |
+
+**Le détecteur** est le même procédé que pour la carte d'hôpital, porté en JS :
+
+1. le décor est redessiné dans une grille grossière (une case = 6 à 32 px) ;
+2. chaque case est classée — **le quart le plus sombre est du vide, le quart
+   le plus clair et chaud qui borde ce vide est un mur**, le reste est du sol.
+   Les seuils sont pris **en rang**, pas en valeur absolue : un décor clair et
+   un décor sombre n'ont pas les mêmes niveaux, et le curseur de contraste
+   déplace encore tout. Le curseur *Sensibilité* glisse ces deux rangs ;
+3. hors des limites de la salle : bloqué d'office, et les quatre portes de la
+   salle restent dégagées (bouton pour désactiver) ;
+4. **on perce les cloisons les plus minces jusqu'à ce que toute la salle
+   communique**. C'est ce qui crée les portes là où elles manquent, et c'est
+   la garantie qu'on ne peut pas se retrouver enfermé ;
+5. le blocage est recouvert par le plus petit nombre de rectangles qu'un
+   balayage simple sache trouver.
+
+Mesuré sur une tuile d'hôpital importée comme décor : **142 rectangles en
+6 ms** à une case de 14 px. Au-delà de 320 rectangles le panneau prévient : le
+jeu les teste tous, mieux vaut augmenter la finesse.
+
+L'étiquette « Mur » ne s'affiche plus au-delà d'une vingtaine de rectangles —
+elle noyait la vue.
+
 ### Le dernier prop touché passe devant
 
 Les props se dessinent triés par hauteur : un prop posé haut dans la salle
