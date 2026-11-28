@@ -26,6 +26,26 @@ et plus la réalité se déforme : faux ennemis, color grading, écran qui respi
 À 100, c'est l'**overdose** : puissance extrême, puis redescente et perte de vie.
 La tolérance monte à chaque prise et réduit l'euphorie suivante.
 
+## Transformations
+
+Trois objets du même rôle et tu changes de **manière de jouer**, pas seulement
+de chiffres. En attendant de vrais sprites, le personnage prend une couleur
+différente (un filtre de teinte appliqué au dessin).
+
+| Transformation | Déclencheur | Ce qui change | Couleur |
+|---|---|---|---|
+| **Carcasse** | 3× `force` | Le contact ne te blesse plus : **il blesse**. +2 cœurs, −15 % de vitesse. Les boss restent dangereux. | rouge sombre |
+| **Frénésie** | 3× `cadence` | Tant que tu ne lâches pas la gâchette, la cadence monte, jusqu'à **+90 %** après 3 s. | orange |
+| **La Meute** | 3× `escorte` | +3 invocations, et **elles encaissent les balles** à ta place. | violet |
+| **Marionnettiste** | 3× `controle` | Tout **ralentit en permanence** (×0,72), et chaque mort te laisse un pantin. | bleu |
+| **Increvable** | 3× `survie` | Au coup fatal, **une fois par salle**, tu restes debout avec 3 s d'invincibilité. | vert |
+
+Chacune est vérifiée en jeu, pas seulement déclarée : la Carcasse tue un
+*gaper* au contact sans perdre un PV, la Frénésie passe de 21 à 42 tirs sur la
+même fenêtre de 0,7 s, la Meute efface 400 balles, le Marionnettiste fait
+tomber le facteur de vitesse ennemie de 1 à 0,72, et l'Increvable encaisse le
+premier coup mortel puis meurt au second.
+
 ## Tout s'accumule
 
 Rien ne remplace rien :
@@ -39,6 +59,18 @@ Rien ne remplace rien :
   les 32 objets ramassés plus rien ne tombait. Mesuré : trois *Poudre* donnent
   3,5 → 4,9 → 6,86 → 9,604 de dégâts, deux *Nuée* donnent +4 tirs.
 - Deux exemplaires du même objet déclenchent la règle de doublon de son rôle.
+
+## Armes qui changent la forme du jet
+
+Quatre armes ne modifient pas les chiffres : elles **remplacent entièrement**
+l'éventail de tir par défaut (champ `pat` lu dans `shoot()`).
+
+| Arme | Forme | Mesuré |
+|---|---|---|
+| **Vrille** | la salve pivote de 0,62 rad à chaque tir : un tourbillon qui balaie autour de toi | 4 projectiles répartis sur un tour complet, angle de départ 1,22 → 1,88 → 2,46 |
+| **Fil barbelé** | deux fils qui s'enroulent l'un autour de l'autre | 2 projectiles au même angle, phases d'ondulation opposées |
+| **Canon à onde** | un mur courbe, court et lent, mais infranchissable | 6 projectiles sur 1,5 rad, vitesse 258 au lieu de 430 |
+| **Lance-chaîne** | les tirs s'étirent en ligne et traversent | 3 projectiles au même angle, vitesses 473 / 416 / 359 |
 
 ## Armes
 
@@ -242,8 +274,10 @@ Couverture mesurée, pas estimée :
 | arme + arme | 190 | **190 (100 %)** |
 | objet + objet | 496 | **496 (100 %)** |
 
-141 synergies au total : 57 écrites à la main, 21 paires de familles d'armes,
-6 spécialisations, 36 paires de tags d'objets, 21 maîtrises d'arme. S'y ajoutent 6 réactions
+Synergies : 57 écrites à la main, 21 paires de familles d'armes, 6
+spécialisations, 36 paires de tags d'objets, une maîtrise par arme. S'y
+ajoutent 5 transformations, 6 réactions élémentaires automatiques et 11 axes
+transversaux. S'y ajoutent 6 réactions
 élémentaires qui se déclenchent toutes seules et 11 axes transversaux qui
 rejouent ton profil. Deux parties ne tombent pas sur le même ordre de
 ramassage, et aucune paire ne reste muette.
