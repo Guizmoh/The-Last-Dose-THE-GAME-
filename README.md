@@ -463,10 +463,26 @@ celle des objets a été trouvée, la seconde est devenue *Vase communicant*).
 Chaque arme a une famille (balistique, chimique, incendiaire, électrique,
 cryogénique, tranchant, organique). Toute paire de familles différentes
 produit une synergie générique, et deux armes d'une même famille donnent une
-spécialisation. 21 + 6 règles couvrent mécaniquement les 190 paires.
+spécialisation : **21 paires croisées + 7 spécialisations**, une par famille.
 
-**Résultat mesuré : 190 paires d'armes sur 190 produisent au moins une
-synergie, contre 30 avant.** 51 synergies nommées + 27 de famille = 78.
+**Résultat mesuré : 435 paires d'armes sur 435 produisent au moins une
+synergie, contre 30 au départ.**
+
+### Le compte exact
+
+| Source | Nombre |
+|---|---|
+| Synergies écrites à la main | 98 |
+| Paires de familles d'armes | 21 |
+| Spécialisations de famille | 7 |
+| Paires de rôles d'objets | 36 |
+| Maîtrises d'arme (3ᵉ exemplaire) | 30 |
+| **Total** | **192** |
+
+Pour 31 armes et 37 objets, soit 435 paires d'armes et 666 paires d'objets,
+toutes couvertes. Un ancien passage de ce fichier annonçait « 51 nommées +
+27 de famille = 78 » et « 190 paires » : c'était le compte d'une version
+antérieure, jamais remis à jour.
 
 ## Zones de salle (éditeur)
 
