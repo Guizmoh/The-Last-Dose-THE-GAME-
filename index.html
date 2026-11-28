@@ -2798,6 +2798,66 @@ function drawHitboxes(){
   ctx.fillStyle='rgba(255,255,255,.65)';circle(h.x,h.y,HB_R);
   ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(h.x,h.y,HB_R,0,6.2832);ctx.stroke();
 }
+/* ---------- PANNEAU DE STATISTIQUES ----------
+   Icones dessinees pixel par pixel, a la meme resolution que le reste du HUD. */
+const SICO={};
+function ico(rows,pal){return pxSprite(rows,pal);}
+const IPAL={k:'#140a12',R:'#ff5a6a',Y:'#ffd23a',B:'#9ad0ff',G:'#8ce055',W:'#ece2cf',P:'#c58cff',O:'#ff9a4a',C:'#5ad4e0'};
+function statIcons(){
+  if(SICO.dps)return;
+  SICO.dps=ico([".........","...YYY...","..Y...Y..",".Y..Y..Y.","Y...Y...Y","Y..YYY..Y",".Y..Y..Y.","..Y...Y..","...YYY..."],IPAL);
+  SICO.dmg=ico(["....R....","....R....","...RRR...","...RRR...","..RRRRR..","..RRRRR..","..RRRRR..","...RRR...","........."],IPAL);
+  SICO.rate=ico(["..WWWWW..",".W.....W.","W...W...W","W...W...W","W...WWW.W","W.......W","W.......W",".W.....W.","..WWWWW.."],IPAL);
+  SICO.shots=ico(["P........",".........","..P......","...P.....","....PPPP.","...P.....","..P......",".........","P........"],IPAL);
+  SICO.crit=ico(["....Y....","....Y....",".Y..Y..Y.","..Y.Y.Y..","YYYYYYYYY","..Y.Y.Y..",".Y..Y..Y.","....Y....","....Y...."],IPAL);
+  SICO.critm=ico(["..O...O..","...O.O...","O..OOO..O",".OOOOOOO.","..OOOOO..",".OOOOOOO.","O..OOO..O","...O.O...","..O...O.."],IPAL);
+  SICO.speed=ico([".BB......",".BB......",".BB......",".BB......",".BBB.....",".BBBBB...",".BBBBBB..",".BBBBBBB.","........."],IPAL);
+  SICO.tspeed=ico(["....G....","...GGG...","..GGGGG..",".GG.G.GG.","....G....","....G....","....G....","....G....","........."],IPAL);
+  SICO.range=ico([".........","..W...W..",".WW...WW.","WWWWWWWWW",".WW...WW.","..W...W..",".........",".........","........."],IPAL);
+}
+function drawStats(){
+  statIcons();
+  const W2=prof(),EF=eff();
+  const dmg=stats.dmg*EF.dmg*W2.dmg,
+        cad=T.rate*stats.rateM*EF.rate*W2.rate,
+        nb=Math.max(1,Math.round(W2.n)),
+        cr=((stats.crit||0)+W2.critAdd),
+        crm=(stats.critM||2),
+        vit=T.speed*stats.speedM*EF.spd,
+        vt=T.tearSpeed*stats.tsM*W2.spd,
+        po=T.range*stats.rangeM*W2.range,
+        dps=dmg*cad*nb*(1+cr*(crm-1));
+  const L=[['dps','DPS',dps.toFixed(0),'#ffe9a8'],
+           ['dmg','Dégâts',dmg.toFixed(1),'#ff8a9a'],
+           ['rate','Cadence',cad.toFixed(1),'#ece2cf'],
+           ['shots','Tirs',String(nb),'#c58cff'],
+           ['crit','Crit %',Math.round(cr*100)+' %','#ffd23a'],
+           ['critm','Crit ×','×'+crm.toFixed(1),'#ff9a4a'],
+           ['speed','Vitesse',vit.toFixed(0),'#9ad0ff'],
+           ['tspeed','Vit. tirs',vt.toFixed(0),'#8ce055'],
+           ['range','Portée',po.toFixed(2),'#ece2cf']];
+  const x=16,y0=96,rh=26,w=164;
+  ctx.fillStyle='rgba(8,5,10,.82)';ctx.fillRect(x-2,y0-8,w,L.length*rh+44);
+  ctx.fillStyle='rgba(255,255,255,.07)';ctx.fillRect(x-2,y0-8,w,2);
+  ctx.textAlign='left';ctx.textBaseline='middle';
+  L.forEach(([k,lab,val,col],i)=>{
+    const y=y0+i*rh+10,c=SICO[k];
+    if(c)ctx.drawImage(c,x+4,Math.round((y-9)/2)*2,c.width*PX,c.height*PX);
+    ctx.font='700 15px Tahoma,Verdana,"DejaVu Sans",sans-serif';
+    ctx.fillStyle='#8f8272';ctx.fillText(lab,x+30,y);
+    ctx.fillStyle=col;ctx.textAlign='right';ctx.fillText(val,x+w-10,y);ctx.textAlign='left';});
+  // pastilles des effets actifs
+  const fl=[['FEU',W2.burn,'#ff8a2a'],['TOX',W2.poison,'#8ce055'],['GEL',W2.chill,'#5ad4e0'],
+            ['ARC',W2.elec,'#ffd23a'],['PRC',W2.pierce,'#ece2cf'],['RIC',W2.bounce,'#9ad0ff'],
+            ['VIE',W2.vamp,'#ff5a6a'],['SUI',W2.homing,'#c58cff'],['BOM',W2.boom,'#ff9a4a']].filter(f=>f[1]);
+  let bx=x+4,by=y0+L.length*rh+20;
+  ctx.font='700 13px Tahoma,Verdana,"DejaVu Sans",sans-serif';ctx.textBaseline='middle';
+  for(const[t,v,c]of fl){
+    const bw=ctx.measureText(t).width+10;
+    if(bx+bw>x+w-6){bx=x+4;by+=18;}
+    ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(bx,by-8,bw,16);
+    ctx.fillStyle=c;ctx.fillText(t,bx+5,by);bx+=bw+4;}
+}
 function drawHUD(){
   if(state==='play'&&P.hp<=1){const a=.18+Math.sin(time*7.4)*.1,g=ctx.createRadialGradient(W/2,H/2,H*.3,W/2,H/2,H*.8);g.addColorStop(0,'rgba(160,0,0,0)');g.addColorStop(1,'rgba(160,0,0,'+a+')');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);}
   if(state==='play'&&floor&&floor.mapMode)for(const e of enemies){const sx=e.x-camX,sy=e.y-camY-20;if(sx>0&&sx<W&&sy>0&&sy<H)continue;
@@ -2828,8 +2888,11 @@ function drawHUD(){
     const ak=Object.keys(P.arms||{});ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(14,H-62,Math.max(200,ak.length*44+16),50);
     if(!ak.length){ctx.fillStyle='#e8dcc4';ctx.font='700 16px Tahoma,Verdana,"DejaVu Sans",sans-serif';ctx.fillText('Larmes',24,H-44);}
     ak.forEach((k,i)=>{drawW(k,40+i*44,H-24,.8);if(P.arms[k]>1){ctx.fillStyle='#ffe9a8';ctx.font='700 15px Tahoma,Verdana,"DejaVu Sans",sans-serif';ctx.fillText('×'+P.arms[k],52+i*44,H-54);}});
-    ctx.font='15px Tahoma,Verdana,"DejaVu Sans",sans-serif';ctx.fillStyle='#bfae8e';ctx.textAlign='left';
-    ctx.fillText('Dég '+(stats.dmg*eff().dmg*prof().dmg).toFixed(1)+' · Cad '+(T.rate*stats.rateM*prof().rate).toFixed(1)+' · Crit '+Math.round(((stats.crit||0)+(synOn.includes('Gros calibre')?.15:0))*100)+'% ×'+(stats.critM||2).toFixed(1)+(synOn.length?' · '+synOn.join(', '):''),20,H-6);}
+    drawStats();
+    if(synOn.length){ctx.font='14px Tahoma,Verdana,"DejaVu Sans",sans-serif';ctx.fillStyle='#bfae8e';
+      ctx.textAlign='left';ctx.textBaseline='alphabetic';
+      const txt=synOn.join(' · ');
+      ctx.fillText(txt.length>96?txt.slice(0,95)+'…':txt,20,H-6);}}
   ctx.textBaseline='middle';ctx.font='700 17px Tahoma,Verdana,"DejaVu Sans",sans-serif';ctx.textAlign='right';ctx.fillStyle='#bfae8e';
   ctx.fillText('Niveau '+(floorL+1)+' · '+LEVELS[floorL].name,W-80,32);
   if(floor&&floor.mapMode&&state==='play'){const sc=.085,ox=W-22-MW*sc,oy=66;
