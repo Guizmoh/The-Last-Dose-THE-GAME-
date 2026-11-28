@@ -531,6 +531,65 @@ const FAMPAIR=[
  ['tranchant','organique','Greffe','Un projectile de plus',a=>{a.n+=1;a.dmg*=.95;}]
 ];
 const FAMSPEC=['balistique','chimique','incendiaire','electrique','tranchant','organique'];
+/* ---------- TAGS D'OBJETS ----------
+   Les armes ont leurs familles ; les objets ont leurs tags. Huit roles, et
+   une regle pour chaque couple : deux objets quelconques finissent donc
+   toujours par produire quelque chose, y compris deux objets du meme role. */
+const ITAG={
+ 'Poudre':'force','Culpabilité':'force','Cœur instable':'force','Charge':'force','Élan':'force',
+ 'Cuillère':'cadence','Mitraille':'cadence','Averse':'cadence',
+ 'Déluge':'volume','Nuée':'volume',
+ 'Briquet':'element','Batterie':'element',
+ 'Souvenir':'escorte','Crâne flottant':'escorte','Orbite':'escorte','Nécrose':'escorte',
+ 'Garde du corps':'escorte','Meute':'escorte','Choeur':'escorte',
+ 'Œil ouvert':'controle','Gravité':'controle','Marque':'controle','Chrono':'controle',
+ 'Traitement':'survie','Pansement':'survie','Cœur doré':'survie','Semelles':'survie',
+ 'Pillule X':'hasard','Champi':'hasard','Mine':'hasard','Prisme éclaté':'hasard','Instabilité':'hasard'
+};
+const ITAGLAB={force:'puissance',cadence:'cadence',volume:'volume',element:'élémentaire',
+ escorte:'escorte',controle:'contrôle',survie:'survie',hasard:'hasard'};
+function itagCount(t){let c=0;for(const i of(owned||[])){const it=ITEMS[i];if(it&&ITAG[it.n]===t)c++;}return c;}
+const itagHas=t=>itagCount(t)>0;
+const IPAIR=[
+ // deux objets du meme role
+ ['force','force','Surcharge','Deux objets de puissance : tout frappe plus fort',a=>{a.dmg*=1.25;}],
+ ['cadence','cadence','Emballement','Deux objets de cadence : le doigt ne lâche plus',a=>{a.rateAdd+=.35;}],
+ ['volume','volume','Mur de plomb','Deux objets de volume : deux tirs de plus, un peu moins forts',a=>{a.n+=2;a.dmg*=.85;}],
+ ['element','element','Cocktail','Deux éléments portés en même temps : les réactions s\'enchaînent',a=>{a.dmg*=1.15;a.critAdd+=.08;}],
+ ['escorte','escorte','Cortège','Deux escortes : tout ce qui se bat pour toi frappe plus fort',a=>{a.dmg*=1.08;}],
+ ['controle','controle','Étau','Deux objets de contrôle : la cible est marquée et ralentie',a=>{a.mark=1;a.chill+=1;}],
+ ['survie','survie','Second souffle','Deux objets de survie : tes tirs te rendent de la vie',a=>{a.vamp+=1;}],
+ ['hasard','hasard','Jeu de dés','Deux objets instables : les coups critiques pleuvent',a=>{a.critAdd+=.2;a.dmg*=1.1;}],
+ // couples de roles differents
+ ['force','cadence','Rafale lourde','Puissance et cadence : plus fort et plus vite',a=>{a.dmg*=1.1;a.rateAdd+=.2;}],
+ ['force','volume','Salve massive','Puissance et volume : un tir de plus, tous plus forts',a=>{a.n+=1;a.dmg*=1.1;}],
+ ['force','element','Catalyse','La puissance fait détoner l\'élément',a=>{a.dmg*=1.15;a.boom+=1;}],
+ ['force','escorte','Garde renforcée','Ton escorte frappe comme toi',a=>{a.dmg*=1.12;}],
+ ['force','controle','Exécution','Ce qui est marqué tombe plus vite',a=>{a.mark=1;a.critAdd+=.15;}],
+ ['force','survie','Endurance','Frapper fort te maintient debout',a=>{a.vamp+=1;a.dmg*=1.08;}],
+ ['force','hasard','Coup du sort','La puissance devient imprévisible',a=>{a.critAdd+=.18;}],
+ ['cadence','volume','Déluge continu','Cadence et volume : le flot ne s\'arrête plus',a=>{a.n+=1;a.rateAdd+=.25;a.dmg*=.9;}],
+ ['cadence','element','Aspersion','Tirer vite répand l\'élément en nuage',a=>{a.cloud+=1;}],
+ ['cadence','escorte','Tir groupé','Ton escorte suit ta cadence',a=>{a.rateAdd+=.15;}],
+ ['cadence','controle','Harcèlement','Le tir rapide fige la cible',a=>{a.chill+=1;}],
+ ['cadence','survie','Cadence vitale','Chaque tir te rend un peu de vie',a=>{a.vamp+=1;a.rateAdd+=.1;}],
+ ['cadence','hasard','Roulette rapide','Vite et au hasard : plus de critiques',a=>{a.critAdd+=.12;a.rateAdd+=.12;}],
+ ['volume','element','Pluie acide','Le nombre transforme l\'élément en poison',a=>{a.poison+=1;}],
+ ['volume','escorte','Nuée armée','Ton escorte tire dans le tas',a=>{a.n+=1;}],
+ ['volume','controle','Filet','La masse de tirs se met à suivre',a=>{a.homing+=1;}],
+ ['volume','survie','Couverture','Beaucoup de tirs, un peu de vie à chaque fois',a=>{a.n+=1;a.dmg*=.95;a.vamp+=1;}],
+ ['volume','hasard','Éparpillement','Le nombre part dans tous les sens',a=>{a.bounce+=1;}],
+ ['element','escorte','Contagion','Ton escorte transporte le poison',a=>{a.poison+=1;}],
+ ['element','controle','Gel tactique','Le contrôle refroidit la cible',a=>{a.chill+=1;}],
+ ['element','survie','Vase communicant','L\'élément te rend ce qu\'il prend',a=>{a.vamp+=1;}],
+ ['element','hasard','Réaction en chaîne','L\'élément instable finit par exploser',a=>{a.boom+=1;}],
+ ['escorte','controle','Encerclement','Ton escorte marque ce qu\'elle touche',a=>{a.mark=1;}],
+ ['escorte','survie','Bouclier vivant','Ton escorte te soigne en frappant',a=>{a.vamp+=1;}],
+ ['escorte','hasard','Invocation instable','Ton escorte pose des charges',a=>{a.boom+=1;}],
+ ['controle','survie','Temporisation','Ralentir pour tenir',a=>{a.chill+=1;a.vamp+=1;}],
+ ['controle','hasard','Chaos dirigé','Le hasard finit par viser',a=>{a.homing+=1;a.critAdd+=.1;}],
+ ['survie','hasard','Pari sur la vie','Tout risquer paie très fort',a=>{a.dmg*=1.2;a.vamp+=1;}]
+];
 const SYN=[
  {n:'Seringue électrique',d:'Le poison saute d\'ennemi en ennemi',need:['seringue','|','@elec','defib'],mod:a=>{a.elec=1;}},
  {n:'Fusil halluciné',d:'Les plombs rebondissent et ondulent',need:['pompe','@shroom'],mod:a=>{a.bounce+=1;}},
@@ -592,12 +651,19 @@ const SYN=[
 ];
 // synergies de famille, ajoutees au meme tableau
 for(const[f1,f2,nm,d,mod]of FAMPAIR)SYN.push({n:nm,d,fam:[f1,f2],mod});
+// synergies d'objets, memes regles mais sur les tags
+for(const[t1,t2,nm,d,mod]of IPAIR)SYN.push({n:nm,d,itag:[t1,t2],mod});
 for(const f of FAMSPEC)SYN.push({n:'Spécialiste '+FAMLAB[f],d:'Deux armes '+FAMLAB[f]+' : plus de dégâts et de cadence',
   fam:[f,f],mod:a=>{a.dmg*=1.15;a.rate*=1.08;}});
+/* checkSyn resout une synergie par son nom : deux entrees homonymes feraient
+   disparaitre la seconde en silence. On le signale au chargement. */
+{const vu={};for(const y of SYN){if(vu[y.n])console.warn('synergie en double : '+y.n);vu[y.n]=1;}}
 // '|' sépare un groupe OU : les conditions qui suivent se valident à l'une d'entre elles
 function synOk(y){
   if(y.fam){const[f1,f2]=y.fam;
     return f1===f2?famCount(f1)>=2:(famHas(f1)&&famHas(f2));}
+  if(y.itag){const[t1,t2]=y.itag;
+    return t1===t2?itagCount(t1)>=2:(itagHas(t1)&&itagHas(t2));}
   if(!y.need)return y.ok?y.ok():false;
   const test=c=>c==='@five'?Object.keys(P.arms||{}).length>=5:c[0]==='@'?!!stats[c.slice(1)]:!!has(c);
   const i=y.need.indexOf('|');
@@ -3935,7 +4001,7 @@ function loop(now){
 P={x:R.cx,y:R.cy,vx:0,vy:0,kx:0,ky:0,hp:6,r:13,inv:0,cd:0,eye:1,recoil:0,fx:0,fy:1};
 stats={maxHp:6};enemies=[];tears=[];eproj=[];parts=[];spawnQ=[];doorsOpen=false;item=null;banner=null;roomNum=1;
 (function wait(){if(ready()){genFloor(0);cur=floor.start;roomNum=1;setupRoom(1);buildRoomGfx();cur=null;loaded=true;}else setTimeout(wait,50);})();
-window.__ld={ledge(x,y){return onLedge(x,y)},cols(){return props.map(p=>({k:p.k,deco:!!p.deco,x0:Math.round(p.col.x0),y0:Math.round(p.col.y0),x1:Math.round(p.col.x1),y1:Math.round(p.col.y1)}))},rot:{dims:k=>propDims(k),box:(k,x,y)=>{const m=makeProp(k,x,y);return{x0:Math.round(m.col.x0),y0:Math.round(m.col.y0),x1:Math.round(m.col.x1),y1:Math.round(m.col.y1)}},key:k=>rotK(k),press:()=>edRotate(),at:(x,y)=>{ED.mx=x;ED.my=y;}},ed:{open:()=>edOpen(),close:()=>edClose(),ui:()=>edUI(),down:(x,y,r)=>edDown(x,y,r),move:(x,y)=>edMove(x,y),up:()=>edUp(),set:(k,v)=>{ED[k]=v;edUI();}},floodT(n){for(let i=0;i<n;i++){const a=Math.random()*6.2832;tears.push({x:P.x+Math.cos(a)*rnd(10,120),y:P.y+Math.sin(a)*rnd(10,90),vx:Math.cos(a)*40,vy:Math.sin(a)*40,kind:'tear',age:0,life:9,z:16,dmg:1,r:7,bounce:0,ally:1});}return tears.length},flood(n){for(let i=0;i<n;i++){const a=Math.random()*6.2832;eproj.push({x:P.x+Math.cos(a)*rnd(10,120),y:P.y+Math.sin(a)*rnd(10,90),vx:Math.cos(a)*60,vy:Math.sin(a)*60,r:6,life:9,age:0,kind:'tear'});}return eproj.length},get sp(){const b=cv.getBoundingClientRect();return{x:b.left+(P.x-camX)/W*b.width,y:b.top+(P.y-camY)/H*b.height,s:b.width/W};},weapon(k){P.weapon=k;P.arms[k]=(P.arms[k]||0)+1;checkSyn();return synOn.slice()},ray(nb,a){fireRay(10,nb,P.x,P.y-14,a===undefined?(P.aimA||0):a);return lasers.filter(l=>l.ray).map(l=>l.pts.map(q=>[Math.round(q.x),Math.round(q.y)]))},boxes(){return props.filter(p=>p.obst).map(p=>{const c=p.art||p.col;return{x0:Math.round(c.x0),y0:Math.round(c.y0),x1:Math.round(c.x1),y1:Math.round(c.y1)}})},get R(){return{x:Math.round(R.x),y:Math.round(R.y),r:Math.round(R.r),b:Math.round(R.b)}},roll(){P.rollWant=true;return{cd:P.rollCd,t:P.rollT}},get rolling(){return{t:P.rollT||0,cd:P.rollCd||0,inv:P.inv||0}},get fams(){return fams.map(f=>f.role)},get rays(){return lasers.filter(l=>l.ray).map(l=>l.pts.length-1)},get occ(){const o=playerCache();return o?{top:Math.round(o.top),py:Math.round(P.y)}:null},obstacles(){return props.filter(p=>p.obst).length},get reactions(){return Object.keys(REACTSEEN)},get axes(){return{orbs:orbs.length,mines:mines.length,allies:allies.length,orbit:stats.orbit|0,mine:stats.mine|0,summon:stats.summon|0}},item(n){const i=ITEMS.findIndex(x=>x.n===n);if(i<0)return false;ITEMS[i].f(stats);owned.push(i);return true;},setArms(a){P.arms={};for(const k of a)P.arms[k]=1;synOn=[];for(const y of SYN)if(synOk(y))synOn.push(y.n);return synOn.slice();},get prof(){return prof()},get ED(){return ED},get USER(){return USER},get roomsCount(){return ROOMS.length},dose(v){stats.dose=v;},bullets(){return eproj.length},tears(){return tears.length},parts(){return parts.length},killRoom(){for(const e of enemies.slice())if(e.room===cur)killEnemy(e);},count(){return enemies.length},rooms(){return floor.list.map(r=>({id:r.id,type:r.type,cx:(r.w.x0+r.w.x1)/2,cy:(r.w.y0+r.w.y1)/2,cleared:r.cleared}))},tp(x,y){P.x=x;P.y=y;},get P(){return{x:P.x,y:P.y,area:cur&&cur.id,open:doorsOpen,n:enemies.length}},pill(){dropPill(P.x+40,P.y);dropPill(P.x-40,P.y);},exitRoom,get floor(){return floor},get cur(){return cur},get state(){return state},kill(){for(const e of enemies.slice())killEnemy(e);spawnQ=[];},setOpen(){doorsOpen=true;}};
+window.__ld={ledge(x,y){return onLedge(x,y)},get SYN(){return SYN.map(y=>({n:y.n}))},setItems(ns){owned=[];for(const nm of ns){const i=ITEMS.findIndex(x=>x.n===nm);if(i<0)return'INCONNU:'+nm;owned.push(i);}P.arms={};synOn=[];checkSyn();return synOn.slice()},itemNames(){return ITEMS.map(i=>i.n)},itagOf(n){return ITAG[n]||null},cols(){return props.map(p=>({k:p.k,deco:!!p.deco,x0:Math.round(p.col.x0),y0:Math.round(p.col.y0),x1:Math.round(p.col.x1),y1:Math.round(p.col.y1)}))},rot:{dims:k=>propDims(k),box:(k,x,y)=>{const m=makeProp(k,x,y);return{x0:Math.round(m.col.x0),y0:Math.round(m.col.y0),x1:Math.round(m.col.x1),y1:Math.round(m.col.y1)}},key:k=>rotK(k),press:()=>edRotate(),at:(x,y)=>{ED.mx=x;ED.my=y;}},ed:{open:()=>edOpen(),close:()=>edClose(),ui:()=>edUI(),down:(x,y,r)=>edDown(x,y,r),move:(x,y)=>edMove(x,y),up:()=>edUp(),set:(k,v)=>{ED[k]=v;edUI();}},floodT(n){for(let i=0;i<n;i++){const a=Math.random()*6.2832;tears.push({x:P.x+Math.cos(a)*rnd(10,120),y:P.y+Math.sin(a)*rnd(10,90),vx:Math.cos(a)*40,vy:Math.sin(a)*40,kind:'tear',age:0,life:9,z:16,dmg:1,r:7,bounce:0,ally:1});}return tears.length},flood(n){for(let i=0;i<n;i++){const a=Math.random()*6.2832;eproj.push({x:P.x+Math.cos(a)*rnd(10,120),y:P.y+Math.sin(a)*rnd(10,90),vx:Math.cos(a)*60,vy:Math.sin(a)*60,r:6,life:9,age:0,kind:'tear'});}return eproj.length},get sp(){const b=cv.getBoundingClientRect();return{x:b.left+(P.x-camX)/W*b.width,y:b.top+(P.y-camY)/H*b.height,s:b.width/W};},weapon(k){P.weapon=k;P.arms[k]=(P.arms[k]||0)+1;checkSyn();return synOn.slice()},ray(nb,a){fireRay(10,nb,P.x,P.y-14,a===undefined?(P.aimA||0):a);return lasers.filter(l=>l.ray).map(l=>l.pts.map(q=>[Math.round(q.x),Math.round(q.y)]))},boxes(){return props.filter(p=>p.obst).map(p=>{const c=p.art||p.col;return{x0:Math.round(c.x0),y0:Math.round(c.y0),x1:Math.round(c.x1),y1:Math.round(c.y1)}})},get R(){return{x:Math.round(R.x),y:Math.round(R.y),r:Math.round(R.r),b:Math.round(R.b)}},roll(){P.rollWant=true;return{cd:P.rollCd,t:P.rollT}},get rolling(){return{t:P.rollT||0,cd:P.rollCd||0,inv:P.inv||0}},get fams(){return fams.map(f=>f.role)},get rays(){return lasers.filter(l=>l.ray).map(l=>l.pts.length-1)},get occ(){const o=playerCache();return o?{top:Math.round(o.top),py:Math.round(P.y)}:null},obstacles(){return props.filter(p=>p.obst).length},get reactions(){return Object.keys(REACTSEEN)},get axes(){return{orbs:orbs.length,mines:mines.length,allies:allies.length,orbit:stats.orbit|0,mine:stats.mine|0,summon:stats.summon|0}},item(n){const i=ITEMS.findIndex(x=>x.n===n);if(i<0)return false;ITEMS[i].f(stats);owned.push(i);return true;},setArms(a){P.arms={};for(const k of a)P.arms[k]=1;synOn=[];for(const y of SYN)if(synOk(y))synOn.push(y.n);return synOn.slice();},get prof(){return prof()},get ED(){return ED},get USER(){return USER},get roomsCount(){return ROOMS.length},dose(v){stats.dose=v;},bullets(){return eproj.length},tears(){return tears.length},parts(){return parts.length},killRoom(){for(const e of enemies.slice())if(e.room===cur)killEnemy(e);},count(){return enemies.length},rooms(){return floor.list.map(r=>({id:r.id,type:r.type,cx:(r.w.x0+r.w.x1)/2,cy:(r.w.y0+r.w.y1)/2,cleared:r.cleared}))},tp(x,y){P.x=x;P.y=y;},get P(){return{x:P.x,y:P.y,area:cur&&cur.id,open:doorsOpen,n:enemies.length}},pill(){dropPill(P.x+40,P.y);dropPill(P.x-40,P.y);},exitRoom,get floor(){return floor},get cur(){return cur},get state(){return state},kill(){for(const e of enemies.slice())killEnemy(e);spawnQ=[];},setOpen(){doorsOpen=true;}};
 requestAnimationFrame(loop);
 })();
 </script>

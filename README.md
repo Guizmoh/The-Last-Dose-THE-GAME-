@@ -219,10 +219,20 @@ message le dit — exporte puis supprime des assets.
 22 armes **cumulables** (chaque exemplaire rempile ses modificateurs) et
 32 objets qui s'appliquent par-dessus, le tout plié par `prof()` en un seul
 profil de tir. Ce ne sont pas des cases exclusives : deux exemplaires d'une
-arme et trois objets de cadence se multiplient entre eux. Avec les 8 axes
-transversaux, les familles et les réactions élémentaires, le nombre d'états de
-profil atteignables dépasse largement le million — et deux parties ne tombent
-pas sur le même ordre de ramassage.
+arme et trois objets de cadence se multiplient entre eux.
+
+Couverture mesurée, pas estimée :
+
+| Couples | Testés | Avec synergie |
+|---|---|---|
+| arme + arme | 190 | **190 (100 %)** |
+| objet + objet | 496 | **496 (100 %)** |
+
+120 synergies au total : 57 écrites à la main, 21 paires de familles d'armes,
+6 spécialisations, 36 paires de tags d'objets. S'y ajoutent 6 réactions
+élémentaires qui se déclenchent toutes seules et 11 axes transversaux qui
+rejouent ton profil. Deux parties ne tombent pas sur le même ordre de
+ramassage, et aucune paire ne reste muette.
 
 ## Combinaisons : états, axes et familles
 
@@ -250,6 +260,38 @@ Ce sont des **objets**, pas des armes : ils s'appliquent à tout ce que tu
 tires. Orbite, Charge, Mine, Gravité, Marque, Nécrose, Chrono, Élan.
 Orbites, mines et alliés portent le même profil élémentaire que tes tirs et
 déclenchent donc eux aussi les réactions.
+
+### Tags d'objets
+
+Les armes ont leurs familles ; les objets ont leurs **tags**. Chacun des 32
+objets porte l'un de huit rôles, et il existe une règle pour **chaque couple**
+de rôles, y compris un rôle avec lui-même : 8 règles de doublon + 28 règles
+croisées = 36 synergies d'objets.
+
+| Rôle | Objets |
+|---|---|
+| `force` | Poudre, Culpabilité, Cœur instable, Charge, Élan |
+| `cadence` | Cuillère, Mitraille, Averse |
+| `volume` | Déluge, Nuée |
+| `element` | Briquet, Batterie |
+| `escorte` | Souvenir, Crâne flottant, Orbite, Nécrose, Garde du corps, Meute, Chœur |
+| `controle` | Œil ouvert, Gravité, Marque, Chrono |
+| `survie` | Traitement, Pansement, Cœur doré, Semelles |
+| `hasard` | Pillule X, Champi, Mine, Prisme éclaté, Instabilité |
+
+Conséquence mesurée : **496 paires d'objets sur 496 produisent au moins une
+synergie**, zéro paire muette, 36 synergies distinctes atteignables. Deux
+exemplaires du même objet déclenchent la règle de doublon de son rôle.
+
+Ces règles transforment le même profil de tir que les armes, donc elles se
+multiplient avec tout le reste. Avec les 32 objets d'un coup, la couche de
+synergie seule donne dégâts ×2,5, 7 tirs par salve, cadence ×2,2, vol de vie 8
+et 83 % de critique — par-dessus l'effet direct des objets eux-mêmes.
+
+`checkSyn` retrouve une synergie **par son nom** : deux entrées homonymes
+feraient disparaître la seconde en silence. Un garde-fou le signale en console
+au chargement (c'est ainsi que la collision entre la *Transfusion* des armes et
+celle des objets a été trouvée, la seconde est devenue *Vase communicant*).
 
 ### Familles
 
