@@ -139,7 +139,7 @@ addEventListener('resize',resize);resize();
 const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* ---------- RÉGLAGES (game feel) ---------- */
-const DEF={speed:250,accel:13,friction:17,rate:5.1,tearSpeed:430,range:.6,inherit:.85,tearSize:1,aim:'4',kb:140,shake:0,hitstop:1,kick:.5,fx:1,glow:1,vign:.85,move:'classique',dmgX:1,god:0,useEd:0,useEdF:0,hitbox:0,enemySpeed:1,density:1,bulletSpeed:1,focus:0,showHit:1};
+const DEF={speed:250,accel:13,friction:17,rate:5.1,tearSpeed:430,range:.6,inherit:.85,tearSize:1,aim:'4',kb:140,shake:0,hitstop:1,kick:.5,fx:1,glow:1,vign:.85,move:'classique',rattrap:1,dmgX:1,god:0,useEd:0,useEdF:0,hitbox:0,enemySpeed:1,density:1,bulletSpeed:1,focus:0,showHit:1};
 /* ---------- SENSATIONS DE DEPLACEMENT ----------
    accel et friction sont des taux exponentiels : la vitesse rejoint sa cible
    a 1-e^(-taux*dt). Plus le taux est haut, plus le demarrage et l'arret sont
@@ -803,9 +803,11 @@ for(const[f1,f2,nm,d,mod]of FAMPAIR)SYN.push({n:nm,d,fam:[f1,f2],mod});
 for(const[t1,t2,nm,d,mod]of IPAIR)SYN.push({n:nm,d,itag:[t1,t2],mod});
 /* Maitrise : empiler trois fois la meme arme vaut mieux que l'empiler deux
    fois. Ca donne une raison de concentrer au lieu de toujours diversifier. */
+/* Le seuil etait a trois exemplaires : mesure sur 2000 tirages, zero partie
+   l'atteignait. A deux, une partie sur cinq en voit une.               */
 for(const k of WKEYS)SYN.push({n:'Maîtrise · '+WEAPONS[k].n,
-  d:'Trois exemplaires de la même arme : la prise en main change tout',
-  mast:[k,3],mod:a=>{a.dmg*=1.2;a.rate*=1.1;a.range*=1.1;}});
+  d:'Deux exemplaires de la même arme : la prise en main change tout',
+  mast:[k,2],mod:a=>{a.dmg*=1.18;a.rate*=1.08;a.range*=1.08;}});
 for(const f of FAMSPEC)SYN.push({n:'Spécialiste '+FAMLAB[f],d:'Deux armes '+FAMLAB[f]+' : plus de dégâts et de cadence',
   fam:[f,f],mod:a=>{a.dmg*=1.15;a.rate*=1.08;}});
 /* checkSyn resout une synergie par son nom : deux entrees homonymes feraient
@@ -1507,7 +1509,67 @@ function newItem(x,y){const un=ITEMS.map((it,i)=>i).filter(i=>!owned.includes(i)
   const all=ITEMS.map((it,i)=>i);
   item={x,y,idx:(un.length&&Math.random()<.75)?pick(un):pick(all),t:0};}
 const ownedN=i=>owned.filter(j=>j===i).length;
-function newWeapon(x,y){const un=WKEYS.filter(k=>!has(k));witem={x,y,k:(un.length&&Math.random()<.75)?pick(un):pick(WKEYS),t:0};}
+/* ---------- RATTRAPAGE ----------
+   Une arme vaut ce que vaut son profil : on replie son WMOD sur un profil
+   nu et on en tire un score. Rien n'est code en dur, une arme ajoutee
+   demain est classee toute seule.                                      */
+const FORCEA={};let RATTN=0,TIRAGES=0;
+function forceArme(k){
+  if(FORCEA[k]!==undefined)return FORCEA[k];
+  const a=Object.assign({},PROF0),m=WMOD[k];
+  if(m){
+    if(m.mul)for(const t in m.mul)a[t]*=m.mul[t];
+    if(m.add)for(const t in m.add)a[t]+=m.add[t];
+    if(m.once)for(const t in m.once)a[t]*=m.once[t];
+    if(m.set)for(const t in m.set)a[t]=Math.max(a[t],m.set[t]);
+  }
+  a.rate*=1+a.rateAdd;
+  // degats par seconde bruts, plus un bonus pour ce qui frappe plusieurs fois
+  const bonus=1+(a.pierce?.15:0)+(a.bounce*.08)+(a.boom*.12)+(a.elec?.1:0)
+             +(a.homing?.1:0)+(a.poison+a.burn+a.chill)*.07+(a.vamp*.1);
+  return FORCEA[k]=a.dmg*a.rate*Math.max(1,a.n)*Math.pow(a.range,.4)*bonus;
+}
+/* Puissance normale pour le nombre d'armes ramassees. Mesuree, pas devinee :
+   mediane de 300 tirages par palier, sans rattrapage. Le bond entre 4 et 5
+   vient des synergies qui demandent cinq armes.                         */
+/* Quartile bas mesure pour chaque nombre d'armes : en dessous, on est
+   objectivement dans le quart le moins arme. C'est la, et seulement la,
+   que le jeu tend la main.                                            */
+const COURBE_Q1=[0,20,27,49,79,285,506,802,1207];
+function dpsAttendu(){
+  let k=0;for(const a in(P&&P.arms||{}))k+=P.arms[a]||0;
+  return COURBE_Q1[Math.max(1,Math.min(8,k))];
+}
+function dpsActuel(){
+  if(!P||!stats)return 0;
+  const p=prof();
+  return stats.dmg*eff().dmg*p.dmg*(T.rate*stats.rateM*eff().rate*p.rate)*Math.max(1,Math.round(p.n));
+}
+/* Le tirage d'une arme, partage par le jeu et par le simulateur : ce qu'on
+   mesure est donc exactement ce qui tombe en partie.                   */
+function choisirArme(){
+  TIRAGES++;
+  const un=WKEYS.filter(k=>!has(k));
+  let pool=un.length?un:WKEYS;
+  if(T.rattrap){
+    /* On n'aide qu'en cas de disette vraiment anormale : a partir de la
+       troisieme arme, et seulement sous la moitie du quartile bas mesure.
+       Aider plus tot reviendrait a relever toutes les parties, y compris
+       celles qui se passaient bien — mesure a l'appui.               */
+    let k=0;for(const a in(P.arms||{}))k+=P.arms[a]||0;
+    if(k>=3){
+      const seuil=dpsAttendu()*.55,d=dpsActuel();
+      if(d<seuil){
+        RATTN++;
+        const p=Math.min(1,(seuil-d)/seuil);
+        const tri=pool.slice().sort((a,b)=>forceArme(b)-forceArme(a));
+        pool=tri.slice(0,Math.max(3,Math.round(tri.length*(1-p*.6))));
+      }
+    }
+  }
+  return(un.length&&Math.random()<.75)?pick(pool):pick(WKEYS);
+}
+function newWeapon(x,y){witem={x,y,k:choisirArme(),t:0};}
 const PILLS={
  d_heart:{n:'Demi-cœur',d:'Rend un demi-cœur',c:'#ff2a4a',shape:'heart',f:()=>{P.hp=Math.min(stats.maxHp,P.hp+1);}},
  d_rage:{n:'Rage',d:'Dégâts +50 % pendant 8 s',c:'#ff7a1a',shape:'rage',f:()=>{stats.rageT=8;flashRed=.25;}},
@@ -4874,7 +4936,25 @@ function loop(now){
 P={x:R.cx,y:R.cy,vx:0,vy:0,kx:0,ky:0,hp:6,r:13,inv:0,cd:0,eye:1,recoil:0,fx:0,fy:1};
 stats={maxHp:6};enemies=[];tears=[];eproj=[];parts=[];spawnQ=[];doorsOpen=false;item=null;banner=null;roomNum=1;
 (function wait(){if(ready()){genFloor(0);cur=floor.start;roomNum=1;setupRoom(1);buildRoomGfx();cur=null;loaded=true;}else setTimeout(wait,50);})();
-window.__ld={ledge(x,y){return onLedge(x,y)},get vx2(){return Math.round(P.vx)},move(k){return appliqueMove(k)},get moves(){return Object.keys(MOVES)},get vit(){return Math.round(Math.hypot(P.vx,P.vy))},get pos(){return[Math.round(P.x),Math.round(P.y)]},simule(n){
+window.__ld={ledge(x,y){return onLedge(x,y)},get rattrapages(){return[RATTN,TIRAGES]},razRatt(){RATTN=0;TIRAGES=0;},courbe(n){
+  /* DPS median obtenu avec k armes et k+1 objets, sans rattrapage, pour
+     calibrer ce qu'on peut raisonnablement attendre a chaque etape. */
+  const sauveA=P.arms,sauveO=owned,sauveS=JSON.parse(JSON.stringify(stats)),sauveR=T.rattrap;
+  T.rattrap=0;const out={};
+  for(let k=1;k<=8;k++){
+    const v=[];
+    for(let r=0;r<n;r++){
+      P.arms={};owned=[];trOn=[];synOn=[];
+      Object.assign(stats,JSON.parse(JSON.stringify(sauveS)));
+      for(let i=0;i<k;i++){const a=choisirArme();P.arms[a]=(P.arms[a]||0)+1;}
+      for(let i=0;i<k+1;i++){const j=Math.random()*ITEMS.length|0;ITEMS[j].f(stats);owned.push(j);}
+      profRaz();synOn=[];for(const y of SYN)if(synOk(y))synOn.push(y.n);
+      profRaz();const p=prof();
+      v.push(stats.dmg*p.dmg*(T.rate*stats.rateM*p.rate)*Math.max(1,Math.round(p.n)));}
+    v.sort((a,b)=>a-b);out[k]=[Math.round(v[Math.floor(v.length*.25)]),Math.round(v[v.length>>1])];}
+  P.arms=sauveA;owned=sauveO;Object.assign(stats,sauveS);T.rattrap=sauveR;profRaz();checkSyn();
+  return out;
+},force(k){return +forceArme(k).toFixed(2)},get forces(){return Object.fromEntries(WKEYS.map(k=>[k,+forceArme(k).toFixed(2)]))},get vx2(){return Math.round(P.vx)},move(k){return appliqueMove(k)},get moves(){return Object.keys(MOVES)},get vit(){return Math.round(Math.hypot(P.vx,P.vy))},get pos(){return[Math.round(P.x),Math.round(P.y)]},simule(n){
   /* Rejoue n parties en ne simulant que les ramassages : on tire armes et
      objets comme le jeu le fait, puis on lit le profil obtenu. Ca ne mesure
      pas l'adresse du joueur, mais ca dit quelles armes sortent, lesquelles
@@ -4886,14 +4966,21 @@ window.__ld={ledge(x,y){return onLedge(x,y)},get vx2(){return Math.round(P.vx)},
     P.arms={};owned=[];trOn=[];synOn=[];
     Object.assign(stats,JSON.parse(JSON.stringify(sauveStats)));
     const nbA=5+Math.floor(Math.random()*4),nbO=6+Math.floor(Math.random()*6);
-    for(let i=0;i<nbA;i++){
-      const un=W.filter(k=>!P.arms[k]);
-      const k=(un.length&&Math.random()<.75)?un[Math.random()*un.length|0]:W[Math.random()*W.length|0];
-      P.arms[k]=(P.arms[k]||0)+1;vuA[k]=(vuA[k]||0)+1;}
-    for(let i=0;i<nbO;i++){
-      const un=I.filter(j=>!owned.includes(j));
-      const j=(un.length&&Math.random()<.75)?un[Math.random()*un.length|0]:I[Math.random()*I.length|0];
-      ITEMS[j].f(stats);owned.push(j);vuO[ITEMS[j].n]=(vuO[ITEMS[j].n]||0)+1;}
+    const sauveF=floorL,etapes=Math.max(nbA,nbO);
+    /* On entrelace armes et objets comme une vraie partie : sinon le DPS
+       reste famelique pendant tous les tirages d'armes et le rattrapage
+       se declencherait tout le temps.                                  */
+    for(let i=0;i<etapes;i++){
+      floorL=Math.min(7,Math.floor(i/etapes*8));
+      profRaz();
+      if(i<nbA){const k=choisirArme();P.arms[k]=(P.arms[k]||0)+1;vuA[k]=(vuA[k]||0)+1;}
+      if(i<nbO){
+        const un=I.filter(j=>!owned.includes(j));
+        const j=(un.length&&Math.random()<.75)?un[Math.random()*un.length|0]:I[Math.random()*I.length|0];
+        ITEMS[j].f(stats);owned.push(j);vuO[ITEMS[j].n]=(vuO[ITEMS[j].n]||0)+1;}
+      profRaz();synOn=[];for(const y of SYN)if(synOk(y))synOn.push(y.n);
+    }
+    floorL=sauveF;
     profRaz();synOn=[];for(const y of SYN)if(synOk(y))synOn.push(y.n);
     profRaz();const p=prof();
     const dps=stats.dmg*p.dmg*(T.rate*stats.rateM*p.rate)*Math.max(1,Math.round(p.n));
@@ -4904,9 +4991,12 @@ window.__ld={ledge(x,y){return onLedge(x,y)},get vx2(){return Math.round(P.vx)},
   }
   P.arms=sauveArms;owned=sauveOwned;Object.assign(stats,sauveStats);profRaz();checkSyn();
   const med=a=>{const b=a.slice().sort((x,y)=>x-y);return Math.round(b[b.length>>1]);};
+  const pct=(a,q)=>{const b=a.slice().sort((x,y)=>x-y);return Math.round(b[Math.min(b.length-1,Math.floor(b.length*q))]);};
+  const tous=res.map(r=>r.dps);
   return{
     parties:n,
     dpsMedian:med(dpsSans),
+    p10:pct(tous,.10),p25:pct(tous,.25),p75:pct(tous,.75),
     dpsMin:Math.min(...res.map(r=>r.dps)),dpsMax:Math.max(...res.map(r=>r.dps)),
     synMoy:+(res.reduce((a,b)=>a+b.syn,0)/n).toFixed(1),
     trMoy:+(res.reduce((a,b)=>a+b.tr,0)/n).toFixed(2),
