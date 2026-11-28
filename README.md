@@ -26,6 +26,20 @@ et plus la réalité se déforme : faux ennemis, color grading, écran qui respi
 À 100, c'est l'**overdose** : puissance extrême, puis redescente et perte de vie.
 La tolérance monte à chaque prise et réduit l'euphorie suivante.
 
+## Tout s'accumule
+
+Rien ne remplace rien :
+
+- **Les armes** rempilent leurs modificateurs à chaque exemplaire. Au
+  **troisième du même modèle**, une *Maîtrise* s'ajoute (dégâts ×1,2, cadence
+  ×1,1, portée ×1,1) : concentrer devient une vraie option face à diversifier.
+  Mesuré sur le revolver : ×1,3 → ×1,69 → **×2,64** → ×3,43.
+- **Les objets** aussi. Ils peuvent retomber en double : trois fois sur quatre
+  le tirage sort un objet jamais vu, sinon n'importe lequel. Avant, une fois
+  les 32 objets ramassés plus rien ne tombait. Mesuré : trois *Poudre* donnent
+  3,5 → 4,9 → 6,86 → 9,604 de dégâts, deux *Nuée* donnent +4 tirs.
+- Deux exemplaires du même objet déclenchent la règle de doublon de son rôle.
+
 ## Armes
 
 Les armes **s'accumulent** au lieu de se remplacer. Chaque exemplaire ramassé
@@ -228,8 +242,8 @@ Couverture mesurée, pas estimée :
 | arme + arme | 190 | **190 (100 %)** |
 | objet + objet | 496 | **496 (100 %)** |
 
-120 synergies au total : 57 écrites à la main, 21 paires de familles d'armes,
-6 spécialisations, 36 paires de tags d'objets. S'y ajoutent 6 réactions
+141 synergies au total : 57 écrites à la main, 21 paires de familles d'armes,
+6 spécialisations, 36 paires de tags d'objets, 21 maîtrises d'arme. S'y ajoutent 6 réactions
 élémentaires qui se déclenchent toutes seules et 11 axes transversaux qui
 rejouent ton profil. Deux parties ne tombent pas sur le même ordre de
 ramassage, et aucune paire ne reste muette.
@@ -328,6 +342,29 @@ celui par lequel tu es entré — tu ne peux donc pas t'enfermer.
 
 Chaque morceau s'affiche en vignette ; clique pour l'inclure ou l'exclure,
 puis *Importer*. Ils rejoignent « Mes props ».
+
+## Props importés : taille et intégration au jeu
+
+Dans *Mes assets*, chaque prop importé porte trois réglages :
+
+| Bouton | Effet |
+|---|---|
+| `−` `+` | échelle par paliers (25, 35, 50, 70, 100, 140, 200 %) — **la hitbox suit** |
+| *Obstacle / Décor* | bloque le passage, ou se traverse |
+| *Navigateur / Jeu ✓* | garde le prop ici seulement, ou le destine au dossier du jeu |
+
+Les props cochés *Jeu* sortent par **Exporter les props du jeu**, qui télécharge
+`props-perso.js`. Ce fichier se dépose dans `assets/` à côté de `index.html` :
+il est chargé par une balise `<script>`, donc il marche aussi en ouvrant le
+jeu depuis le disque, sans serveur.
+
+La différence compte : ce qui reste « navigateur » vit dans le `localStorage`
+d'une seule machine et disparaît si on vide le cache ; ce qui passe par
+`assets/props-perso.js` suit le dépôt, marche partout et se partage.
+
+Vérifié de bout en bout : un prop importé à 50 %, coché *Jeu*, exporté, le
+fichier déposé dans `assets/` et le `localStorage` vidé — au rechargement le
+prop est là, à 30×20 au lieu de 60×40, hitbox comprise.
 
 ## Rotation des props
 

@@ -114,6 +114,8 @@ canvas{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%
 </div>
 <div id="ed"><div id="edbody"></div></div>
 <div id="rot">📱 Tourne ton téléphone en mode paysage</div>
+<!-- props integres au depot ; absent, le jeu demarre pareil -->
+<script src="assets/props-perso.js"></script>
 <script>
 (()=>{
 const cv=document.getElementById('c'),gctx=cv.getContext('2d',{alpha:false}),hc=document.getElementById('h'),hctx=hc.getContext('2d');
@@ -653,6 +655,11 @@ const SYN=[
 for(const[f1,f2,nm,d,mod]of FAMPAIR)SYN.push({n:nm,d,fam:[f1,f2],mod});
 // synergies d'objets, memes regles mais sur les tags
 for(const[t1,t2,nm,d,mod]of IPAIR)SYN.push({n:nm,d,itag:[t1,t2],mod});
+/* Maitrise : empiler trois fois la meme arme vaut mieux que l'empiler deux
+   fois. Ca donne une raison de concentrer au lieu de toujours diversifier. */
+for(const k of WKEYS)SYN.push({n:'Maîtrise · '+WEAPONS[k].n,
+  d:'Trois exemplaires de la même arme : la prise en main change tout',
+  mast:[k,3],mod:a=>{a.dmg*=1.2;a.rate*=1.1;a.range*=1.1;}});
 for(const f of FAMSPEC)SYN.push({n:'Spécialiste '+FAMLAB[f],d:'Deux armes '+FAMLAB[f]+' : plus de dégâts et de cadence',
   fam:[f,f],mod:a=>{a.dmg*=1.15;a.rate*=1.08;}});
 /* checkSyn resout une synergie par son nom : deux entrees homonymes feraient
@@ -664,6 +671,7 @@ function synOk(y){
     return f1===f2?famCount(f1)>=2:(famHas(f1)&&famHas(f2));}
   if(y.itag){const[t1,t2]=y.itag;
     return t1===t2?itagCount(t1)>=2:(itagHas(t1)&&itagHas(t2));}
+  if(y.mast)return has(y.mast[0])>=y.mast[1];
   if(!y.need)return y.ok?y.ok():false;
   const test=c=>c==='@five'?Object.keys(P.arms||{}).length>=5:c[0]==='@'?!!stats[c.slice(1)]:!!has(c);
   const i=y.need.indexOf('|');
@@ -892,7 +900,8 @@ function footRot(f,q){
 function propDims(k){
   const[b,q]=rotK(k),sw=q&1;
   const wh=(w,h)=>sw?[h,w]:[w,h];
-  if(USER.props[b]){const u=USER.props[b];return wh(u.w,u.h);}
+  if(USER.props[b]){const u=USER.props[b],e=u.sc||1;
+    return wh(Math.max(4,Math.round(u.w*e)),Math.max(4,Math.round(u.h*e)));}
   if(SPA.r[b]){const r=SPA.r[b];return wh(r[2],r[3]);}
   if(b==='plant')return wh(RM.hp.plantWH[0],RM.hp.plantWH[1]);
   const rp=RM.hp.props[b];
@@ -1254,7 +1263,13 @@ function genFloor(L){
     floor={L,map,list,start:st};floorL=L;return floor;
   }
 }
-function newItem(x,y){const pool=ITEMS.map((it,i)=>i).filter(i=>!owned.includes(i));if(pool.length)item={x,y,idx:pick(pool),t:0};}
+/* Les objets s'empilent comme les armes : trois fois sur quatre on tire un
+   objet jamais vu, sinon n'importe lequel, doublon compris. Un deuxieme
+   exemplaire rejoue son effet par-dessus le premier. */
+function newItem(x,y){const un=ITEMS.map((it,i)=>i).filter(i=>!owned.includes(i));
+  const all=ITEMS.map((it,i)=>i);
+  item={x,y,idx:(un.length&&Math.random()<.75)?pick(un):pick(all),t:0};}
+const ownedN=i=>owned.filter(j=>j===i).length;
 function newWeapon(x,y){const un=WKEYS.filter(k=>!has(k));witem={x,y,k:(un.length&&Math.random()<.75)?pick(un):pick(WKEYS),t:0};}
 const PILLS={
  d_heart:{n:'Demi-cœur',d:'Rend un demi-cœur',c:'#ff2a4a',shape:'heart',f:()=>{P.hp=Math.min(stats.maxHp,P.hp+1);}},
@@ -1296,7 +1311,7 @@ function enterRoom(r,side){
     if(!r.stock){r.stock=[];
       const un=WKEYS.filter(k=>!has(k)),pool=ITEMS.map((it,i)=>i).filter(i=>!owned.includes(i));
       if(un.length)r.stock.push({kind:'weapon',k:pick(un),cost:1});
-      if(pool.length)r.stock.push({kind:'item',idx:pick(pool),cost:2});
+      r.stock.push({kind:'item',idx:(pool.length&&Math.random()<.75)?pick(pool):pick(ITEMS.map((it,i)=>i)),cost:2});
       r.stock.push({kind:'pill',cost:1});}
     wares=r.stock.filter(w=>!w.sold).map((w,i,a)=>Object.assign({},w,{ref:w,x:R.cx+(i-(a.length-1)/2)*130,y:R.cy-10,t:0}));
     banner={n:'Marché noir',d:'Ici, on paie en sang',t:3};}
@@ -1825,7 +1840,7 @@ function update(dt){
     item.t+=dt;
     if(Math.hypot(P.x-item.x,P.y-item.y)<28){
       const def=ITEMS[item.idx];def.f(stats);owned.push(item.idx);takeDose(def.dose);setTimeout(checkSyn,50);
-      banner={n:def.n,d:def.d,t:3.2};P.pow=.8;SFX.pickup();flashWhite=.35;shake=Math.max(shake,4);
+      {const c=ownedN(item.idx);banner={n:def.n+(c>1?' ×'+c:''),d:def.d+(c>1?' · l\'effet se rempile':''),t:3.2};}P.pow=.8;SFX.pickup();flashWhite=.35;shake=Math.max(shake,4);
       burst(item.x,item.y,24,'#ffe9a8',200,.7,3);item=null;
     }
   }
@@ -2519,10 +2534,33 @@ LEVELS[0].arts=[RUE0,RUE0+1,RUE0+2];
    Decors, props et ennemis fournis par l'utilisateur, gardes en base64 dans
    localStorage et injectes dans les memes tables que les assets d'origine.  */
 const USER={arts:[],props:{},enemies:{}},UIMG={};
+/* assets/props-perso.js, charge par une balise <script>, pose window.LD_PROPS.
+   Ces props-la vivent dans le dossier du jeu : ils suivent le depot, marchent
+   sur n'importe quelle machine et ne dependent pas du navigateur. On les verse
+   dans USER.props avec un drapeau jeu:1, ce qui leur fait suivre exactement le
+   meme chemin que les props importes, mais on ne les reecrit pas en
+   localStorage. */
+const GAMEP=(typeof window!=='undefined'&&window.LD_PROPS)||{};
 function userLoad(){try{const d=JSON.parse(localStorage.getItem('larmes-user')||'{}');
-  USER.arts=d.arts||[];USER.props=d.props||{};USER.enemies=d.enemies||{};}catch(e){}}
-function userStore(){try{localStorage.setItem('larmes-user',JSON.stringify(USER));return true;}
+  USER.arts=d.arts||[];USER.props=d.props||{};USER.enemies=d.enemies||{};}catch(e){}
+  for(const k in GAMEP)if(!USER.props[k])USER.props[k]=Object.assign({},GAMEP[k],{jeu:1});}
+function userStore(){try{
+  const p={};for(const k in USER.props)if(!USER.props[k].jeu)p[k]=USER.props[k];
+  localStorage.setItem('larmes-user',JSON.stringify({arts:USER.arts,props:p,enemies:USER.enemies}));
+  return true;}
   catch(e){return false;}}
+/* Fabrique le fichier a deposer dans assets/ : uniquement les props coches. */
+function propsPersoFile(){
+  const o={};
+  for(const k in USER.props){const u=USER.props[k];
+    if(!u.keep&&!u.jeu)continue;
+    o[k]={name:u.name,src:u.src,w:u.w,h:u.h,block:u.block?1:0};
+    if(u.sc&&u.sc!==1)o[k].sc=u.sc;}
+  return'/* The Last Dose - props integres au jeu.\n'+
+        '   Genere par l\'editeur : Mes assets > Exporter les props du jeu.\n'+
+        '   Depose ce fichier dans assets/ a cote de index.html. */\n'+
+        'window.LD_PROPS='+JSON.stringify(o,null,1)+';\n';
+}
 // portes deduites des limites : utilise pour les decors importes
 function autoDoors(B){const cx=(B.x+B.r)/2,cy=(B.y+B.b)/2;
   return{t:{x:cx-60,y:Math.max(0,B.y-110),w:120,h:Math.min(110,B.y)},
@@ -3754,19 +3792,55 @@ function edUI(){
         del.onclick=()=>{USER.arts.splice(USER.arts.indexOf(a),1);edSaveUser();ED.cur.art=0;edUI();};
         l.appendChild(del);}
     }
-    if(Object.keys(USER.props).length){
-      H(b,'Props ('+Object.keys(USER.props).length+')');
-      for(const k in USER.props){const u=USER.props[k];
+    const KP=Object.keys(USER.props);
+    if(KP.length){
+      const nJeu=KP.filter(k=>USER.props[k].jeu).length,
+            nGarde=KP.filter(k=>USER.props[k].keep||USER.props[k].jeu).length;
+      H(b,'Props ('+KP.length+' dont '+nJeu+' livrés avec le jeu)');
+      P1(b,'Les − et + réduisent ou agrandissent le prop : la hitbox suit. « Jeu » le met dans le fichier à déposer dans assets/ ; « Navigateur » le garde seulement ici.','tip');
+      for(const k of KP){const u=USER.props[k];
         const l=el('div','uline',b);
         l.innerHTML='<img src="'+u.src+'"><input type="text" value="'+u.name.replace(/"/g,'')+'">';
         l.querySelector('input').onchange=e=>{u.name=e.target.value;edSaveUser();};
+        // taille
+        const PAL=[.25,.35,.5,.7,1,1.4,2];
+        const sc=u.sc||1;
+        const moins=document.createElement('button');moins.textContent='−';
+        moins.style.color='#e8dcc4';moins.style.borderColor='#54425c';
+        moins.onclick=()=>{let i=PAL.findIndex(v=>v>=sc-1e-6);if(i<0)i=PAL.length-1;
+          u.sc=PAL[Math.max(0,i-1)];edSaveUser();edUI();};l.appendChild(moins);
+        const pct=document.createElement('span');pct.textContent=Math.round(sc*100)+'%';
+        pct.style.cssText='color:#bfae8e;min-width:34px;text-align:center;font-size:11px';l.appendChild(pct);
+        const plus=document.createElement('button');plus.textContent='+';
+        plus.style.color='#e8dcc4';plus.style.borderColor='#54425c';
+        plus.onclick=()=>{let i=PAL.findIndex(v=>v>sc+1e-6);if(i<0)i=PAL.length-1;
+          u.sc=PAL[i];edSaveUser();edUI();};l.appendChild(plus);
+        const dims=document.createElement('span');
+        {const d=propDims(k);dims.textContent=d[0]+'×'+d[1];}
+        dims.style.cssText='color:#6f6558;font-size:10px';l.appendChild(dims);
+        // obstacle ou decor
         const bl=document.createElement('button');bl.textContent=u.block?'Obstacle':'Décor';
         bl.style.color=u.block?'#ffd9a0':'#9fe8ff';bl.style.borderColor='#54425c';
         bl.onclick=()=>{u.block=u.block?0:1;edSaveUser();edUI();};l.appendChild(bl);
+        // dans le jeu ou seulement ici
+        const jb=document.createElement('button');
+        jb.textContent=u.jeu?'Dans le jeu':(u.keep?'Jeu ✓':'Navigateur');
+        jb.style.color=(u.jeu||u.keep)?'#cdf0b0':'#8f8272';jb.style.borderColor=(u.jeu||u.keep)?'#5f8a4a':'#54425c';
+        jb.onclick=()=>{if(u.jeu)return;u.keep=u.keep?0:1;edSaveUser();edUI();};
+        if(u.jeu)jb.title='déjà dans assets/props-perso.js';
+        l.appendChild(jb);
         const se=document.createElement('button');se.textContent='Choisir';se.style.color='#e8dcc4';se.style.borderColor='#54425c';
         se.onclick=()=>{ED.kind='prop';ED.selP=k;ED.open.poser=1;edUI();};l.appendChild(se);
-        const del=document.createElement('button');del.textContent='Suppr';
-        del.onclick=()=>{delete USER.props[k];edSaveUser();edUI();};l.appendChild(del);}
+        if(!u.jeu){const del=document.createElement('button');del.textContent='Suppr';
+          del.onclick=()=>{delete USER.props[k];edSaveUser();edUI();};l.appendChild(del);}}
+      const g=R2(b);
+      B(g,'Exporter les props du jeu ('+nGarde+')',()=>{
+        if(!nGarde){alert('Coche d\'abord « Jeu » sur au moins un prop.');return;}
+        const txt=propsPersoFile(),bl=new Blob([txt],{type:'text/javascript'});
+        const a2=document.createElement('a');a2.href=URL.createObjectURL(bl);
+        a2.download='props-perso.js';a2.click();
+        setTimeout(()=>URL.revokeObjectURL(a2.href),4000);},'go wide');
+      P1(b,'Dépose le fichier téléchargé dans assets/ à côté de index.html, puis recharge : ces props seront là sur toutes tes machines.');
     }
     if(Object.keys(USER.enemies).length){
       H(b,'Ennemis ('+Object.keys(USER.enemies).length+')');
@@ -4001,7 +4075,7 @@ function loop(now){
 P={x:R.cx,y:R.cy,vx:0,vy:0,kx:0,ky:0,hp:6,r:13,inv:0,cd:0,eye:1,recoil:0,fx:0,fy:1};
 stats={maxHp:6};enemies=[];tears=[];eproj=[];parts=[];spawnQ=[];doorsOpen=false;item=null;banner=null;roomNum=1;
 (function wait(){if(ready()){genFloor(0);cur=floor.start;roomNum=1;setupRoom(1);buildRoomGfx();cur=null;loaded=true;}else setTimeout(wait,50);})();
-window.__ld={ledge(x,y){return onLedge(x,y)},get SYN(){return SYN.map(y=>({n:y.n}))},setItems(ns){owned=[];for(const nm of ns){const i=ITEMS.findIndex(x=>x.n===nm);if(i<0)return'INCONNU:'+nm;owned.push(i);}P.arms={};synOn=[];checkSyn();return synOn.slice()},itemNames(){return ITEMS.map(i=>i.n)},itagOf(n){return ITAG[n]||null},cols(){return props.map(p=>({k:p.k,deco:!!p.deco,x0:Math.round(p.col.x0),y0:Math.round(p.col.y0),x1:Math.round(p.col.x1),y1:Math.round(p.col.y1)}))},rot:{dims:k=>propDims(k),box:(k,x,y)=>{const m=makeProp(k,x,y);return{x0:Math.round(m.col.x0),y0:Math.round(m.col.y0),x1:Math.round(m.col.x1),y1:Math.round(m.col.y1)}},key:k=>rotK(k),press:()=>edRotate(),at:(x,y)=>{ED.mx=x;ED.my=y;}},ed:{open:()=>edOpen(),close:()=>edClose(),ui:()=>edUI(),down:(x,y,r)=>edDown(x,y,r),move:(x,y)=>edMove(x,y),up:()=>edUp(),set:(k,v)=>{ED[k]=v;edUI();}},floodT(n){for(let i=0;i<n;i++){const a=Math.random()*6.2832;tears.push({x:P.x+Math.cos(a)*rnd(10,120),y:P.y+Math.sin(a)*rnd(10,90),vx:Math.cos(a)*40,vy:Math.sin(a)*40,kind:'tear',age:0,life:9,z:16,dmg:1,r:7,bounce:0,ally:1});}return tears.length},flood(n){for(let i=0;i<n;i++){const a=Math.random()*6.2832;eproj.push({x:P.x+Math.cos(a)*rnd(10,120),y:P.y+Math.sin(a)*rnd(10,90),vx:Math.cos(a)*60,vy:Math.sin(a)*60,r:6,life:9,age:0,kind:'tear'});}return eproj.length},get sp(){const b=cv.getBoundingClientRect();return{x:b.left+(P.x-camX)/W*b.width,y:b.top+(P.y-camY)/H*b.height,s:b.width/W};},weapon(k){P.weapon=k;P.arms[k]=(P.arms[k]||0)+1;checkSyn();return synOn.slice()},ray(nb,a){fireRay(10,nb,P.x,P.y-14,a===undefined?(P.aimA||0):a);return lasers.filter(l=>l.ray).map(l=>l.pts.map(q=>[Math.round(q.x),Math.round(q.y)]))},boxes(){return props.filter(p=>p.obst).map(p=>{const c=p.art||p.col;return{x0:Math.round(c.x0),y0:Math.round(c.y0),x1:Math.round(c.x1),y1:Math.round(c.y1)}})},get R(){return{x:Math.round(R.x),y:Math.round(R.y),r:Math.round(R.r),b:Math.round(R.b)}},roll(){P.rollWant=true;return{cd:P.rollCd,t:P.rollT}},get rolling(){return{t:P.rollT||0,cd:P.rollCd||0,inv:P.inv||0}},get fams(){return fams.map(f=>f.role)},get rays(){return lasers.filter(l=>l.ray).map(l=>l.pts.length-1)},get occ(){const o=playerCache();return o?{top:Math.round(o.top),py:Math.round(P.y)}:null},obstacles(){return props.filter(p=>p.obst).length},get reactions(){return Object.keys(REACTSEEN)},get axes(){return{orbs:orbs.length,mines:mines.length,allies:allies.length,orbit:stats.orbit|0,mine:stats.mine|0,summon:stats.summon|0}},item(n){const i=ITEMS.findIndex(x=>x.n===n);if(i<0)return false;ITEMS[i].f(stats);owned.push(i);return true;},setArms(a){P.arms={};for(const k of a)P.arms[k]=1;synOn=[];for(const y of SYN)if(synOk(y))synOn.push(y.n);return synOn.slice();},get prof(){return prof()},get ED(){return ED},get USER(){return USER},get roomsCount(){return ROOMS.length},dose(v){stats.dose=v;},bullets(){return eproj.length},tears(){return tears.length},parts(){return parts.length},killRoom(){for(const e of enemies.slice())if(e.room===cur)killEnemy(e);},count(){return enemies.length},rooms(){return floor.list.map(r=>({id:r.id,type:r.type,cx:(r.w.x0+r.w.x1)/2,cy:(r.w.y0+r.w.y1)/2,cleared:r.cleared}))},tp(x,y){P.x=x;P.y=y;},get P(){return{x:P.x,y:P.y,area:cur&&cur.id,open:doorsOpen,n:enemies.length}},pill(){dropPill(P.x+40,P.y);dropPill(P.x-40,P.y);},exitRoom,get floor(){return floor},get cur(){return cur},get state(){return state},kill(){for(const e of enemies.slice())killEnemy(e);spawnQ=[];},setOpen(){doorsOpen=true;}};
+window.__ld={ledge(x,y){return onLedge(x,y)},get stats(){return{dmg:+stats.dmg.toFixed(3),rateM:+stats.rateM.toFixed(3),speedM:+stats.speedM.toFixed(3),nAdd:stats.nAdd|0,fam:stats.fam|0,bounce:stats.bounce|0,orbit:stats.orbit|0}},drawItem(){newItem(0,0);return item?ITEMS[item.idx].n:null},giveAll(){for(let i=0;i<ITEMS.length;i++){ITEMS[i].f(stats);owned.push(i);}checkSyn();return owned.length},addProp(nom,w,h,block){const k='t'+Math.random().toString(36).slice(2,8);const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#c42a35';g.fillRect(0,0,w,h);g.fillStyle='#ffe9a8';g.fillRect(2,2,w-4,4);USER.props[k]={name:nom,src:c.toDataURL('image/webp',.9),w,h,block:block?1:0};UIMG['p:'+k]=loadImg(USER.props[k].src);userStore();return k;},propInfo(k){const u=USER.props[k];return u?{name:u.name,w:u.w,h:u.h,sc:u.sc||1,keep:!!u.keep,jeu:!!u.jeu,dims:propDims(k)}:null},setScale(k,v){USER.props[k].sc=v;userStore();return propDims(k)},setKeep(k,v){USER.props[k].keep=v?1:0;userStore();return !!USER.props[k].keep},fichierJeu(){return propsPersoFile()},gameProps(){return Object.keys(USER.props).filter(k=>USER.props[k].jeu)},owned(){return owned.slice()},get SYN(){return SYN.map(y=>({n:y.n}))},setItems(ns){owned=[];for(const nm of ns){const i=ITEMS.findIndex(x=>x.n===nm);if(i<0)return'INCONNU:'+nm;owned.push(i);}P.arms={};synOn=[];checkSyn();return synOn.slice()},itemNames(){return ITEMS.map(i=>i.n)},itagOf(n){return ITAG[n]||null},cols(){return props.map(p=>({k:p.k,deco:!!p.deco,x0:Math.round(p.col.x0),y0:Math.round(p.col.y0),x1:Math.round(p.col.x1),y1:Math.round(p.col.y1)}))},rot:{dims:k=>propDims(k),box:(k,x,y)=>{const m=makeProp(k,x,y);return{x0:Math.round(m.col.x0),y0:Math.round(m.col.y0),x1:Math.round(m.col.x1),y1:Math.round(m.col.y1)}},key:k=>rotK(k),press:()=>edRotate(),at:(x,y)=>{ED.mx=x;ED.my=y;}},ed:{open:()=>edOpen(),close:()=>edClose(),ui:()=>edUI(),down:(x,y,r)=>edDown(x,y,r),move:(x,y)=>edMove(x,y),up:()=>edUp(),set:(k,v)=>{ED[k]=v;edUI();}},floodT(n){for(let i=0;i<n;i++){const a=Math.random()*6.2832;tears.push({x:P.x+Math.cos(a)*rnd(10,120),y:P.y+Math.sin(a)*rnd(10,90),vx:Math.cos(a)*40,vy:Math.sin(a)*40,kind:'tear',age:0,life:9,z:16,dmg:1,r:7,bounce:0,ally:1});}return tears.length},flood(n){for(let i=0;i<n;i++){const a=Math.random()*6.2832;eproj.push({x:P.x+Math.cos(a)*rnd(10,120),y:P.y+Math.sin(a)*rnd(10,90),vx:Math.cos(a)*60,vy:Math.sin(a)*60,r:6,life:9,age:0,kind:'tear'});}return eproj.length},get sp(){const b=cv.getBoundingClientRect();return{x:b.left+(P.x-camX)/W*b.width,y:b.top+(P.y-camY)/H*b.height,s:b.width/W};},weapon(k){P.weapon=k;P.arms[k]=(P.arms[k]||0)+1;checkSyn();return synOn.slice()},ray(nb,a){fireRay(10,nb,P.x,P.y-14,a===undefined?(P.aimA||0):a);return lasers.filter(l=>l.ray).map(l=>l.pts.map(q=>[Math.round(q.x),Math.round(q.y)]))},boxes(){return props.filter(p=>p.obst).map(p=>{const c=p.art||p.col;return{x0:Math.round(c.x0),y0:Math.round(c.y0),x1:Math.round(c.x1),y1:Math.round(c.y1)}})},get R(){return{x:Math.round(R.x),y:Math.round(R.y),r:Math.round(R.r),b:Math.round(R.b)}},roll(){P.rollWant=true;return{cd:P.rollCd,t:P.rollT}},get rolling(){return{t:P.rollT||0,cd:P.rollCd||0,inv:P.inv||0}},get fams(){return fams.map(f=>f.role)},get rays(){return lasers.filter(l=>l.ray).map(l=>l.pts.length-1)},get occ(){const o=playerCache();return o?{top:Math.round(o.top),py:Math.round(P.y)}:null},obstacles(){return props.filter(p=>p.obst).length},get reactions(){return Object.keys(REACTSEEN)},get axes(){return{orbs:orbs.length,mines:mines.length,allies:allies.length,orbit:stats.orbit|0,mine:stats.mine|0,summon:stats.summon|0}},item(n){const i=ITEMS.findIndex(x=>x.n===n);if(i<0)return false;ITEMS[i].f(stats);owned.push(i);return true;},setArms(a){P.arms={};for(const k of a)P.arms[k]=(P.arms[k]||0)+1;synOn=[];for(const y of SYN)if(synOk(y))synOn.push(y.n);return synOn.slice();},get prof(){return prof()},get ED(){return ED},get USER(){return USER},get roomsCount(){return ROOMS.length},dose(v){stats.dose=v;},bullets(){return eproj.length},tears(){return tears.length},parts(){return parts.length},killRoom(){for(const e of enemies.slice())if(e.room===cur)killEnemy(e);},count(){return enemies.length},rooms(){return floor.list.map(r=>({id:r.id,type:r.type,cx:(r.w.x0+r.w.x1)/2,cy:(r.w.y0+r.w.y1)/2,cleared:r.cleared}))},tp(x,y){P.x=x;P.y=y;},get P(){return{x:P.x,y:P.y,area:cur&&cur.id,open:doorsOpen,n:enemies.length}},pill(){dropPill(P.x+40,P.y);dropPill(P.x-40,P.y);},exitRoom,get floor(){return floor},get cur(){return cur},get state(){return state},kill(){for(const e of enemies.slice())killEnemy(e);spawnQ=[];},setOpen(){doorsOpen=true;}};
 requestAnimationFrame(loop);
 })();
 </script>
