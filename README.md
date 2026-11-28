@@ -26,6 +26,32 @@ et plus la réalité se déforme : faux ennemis, color grading, écran qui respi
 À 100, c'est l'**overdose** : puissance extrême, puis redescente et perte de vie.
 La tolérance monte à chaque prise et réduit l'euphorie suivante.
 
+## Les vingt créatures
+
+Découpées de `assets/planche-ennemis.webp` (20 groupes × 4 poses), deux poses
+gardées par créature, mises à l'échelle du jeu et embarquées dans
+`assets/atlas-ennemis.webp` — 48 sprites, 512×115, 67 ko.
+
+Le découpage a demandé trois passes : les sprites se touchent sur la planche,
+donc une division régulière laissait des échardes du voisin, et un filtre
+« garde la plus grosse forme » coupait les bras et les tentacules détachés d'un
+pixel. La bonne méthode : **dilater le masque de 2 px pour recoller les
+morceaux proches, garder le plus gros bloc, puis revenir au masque d'origine**.
+
+| Niveau | Nouvelles créatures |
+|---|---|
+| 1 · La Rue | toxicomane, policier zombifié, prisonnier |
+| 2 · La Rechute | prisonnier, pyromane, toxicomane, brute, policier |
+| 3 · Le Centre | infirmière, infecté, médecin, drone médical |
+| 4 · L'Overdose | expérimenté, chien de labo, drone, gazeur, araignée |
+| 5 · Le Manque | larve, rampeur, mutant, infecté, tentaculé, cracheur |
+| 6 · Le Néant | abomination, tentaculé, sniper, expérimenté |
+| 7 · La Toile | araignée, larve, rampeur, chien de labo, tentaculé |
+| 8 · Le Réveil | brute, sniper, abomination, mutant, gazeur, cracheur, pyromane |
+
+Elles apparaissent aussi dans la liste d'ennemis de l'éditeur et dans le bac à
+sable (section *Nouveaux ennemis*).
+
 ## Transformations
 
 Trois objets du même rôle et tu changes de **manière de jouer**, pas seulement
@@ -34,11 +60,19 @@ différente (un filtre de teinte appliqué au dessin).
 
 | Transformation | Déclencheur | Ce qui change | Couleur |
 |---|---|---|---|
-| **Carcasse** | 3× `force` | Le contact ne te blesse plus : **il blesse**. +2 cœurs, −15 % de vitesse. Les boss restent dangereux. | rouge sombre |
-| **Frénésie** | 3× `cadence` | Tant que tu ne lâches pas la gâchette, la cadence monte, jusqu'à **+90 %** après 3 s. | orange |
-| **La Meute** | 3× `escorte` | +3 invocations, et **elles encaissent les balles** à ta place. | violet |
-| **Marionnettiste** | 3× `controle` | Tout **ralentit en permanence** (×0,72), et chaque mort te laisse un pantin. | bleu |
-| **Increvable** | 3× `survie` | Au coup fatal, **une fois par salle**, tu restes debout avec 3 s d'invincibilité. | vert |
+| **Carcasse** | 3× `force` | Le contact ne te blesse plus : **il blesse**. +2 cœurs, −15 % de vitesse. Les boss restent dangereux. | peau **Brute** |
+| **Frénésie** | 3× `cadence` | Tant que tu ne lâches pas la gâchette, la cadence monte, jusqu'à **+90 %** après 3 s. | peau **Toxicomane** |
+| **La Meute** | 3× `escorte` | +3 invocations, et **elles encaissent les balles** à ta place. | teinte violette |
+| **Marionnettiste** | 3× `controle` | Tout **ralentit en permanence** (×0,72), et chaque mort te laisse un pantin. | peau **Expérimenté** |
+| **Increvable** | 3× `survie` | Au coup fatal, **une fois par salle**, tu restes debout avec 3 s d'invincibilité. | peau **Infecté** |
+
+Quatre transformations changent vraiment de sprite. Ces quatre créatures
+existent aussi comme ennemis, mais leur **version ennemie est blanchie**
+(cheveux et tenue pâles) pour qu'on ne te confonde pas avec elles. La Meute n'a
+pas de peau dédiée et garde un filtre de teinte.
+
+Le bac à sable a une section *Transformations* : un bouton par transformation
+la déclenche sur-le-champ, sans attendre les trois objets.
 
 Chacune est vérifiée en jeu, pas seulement déclarée : la Carcasse tue un
 *gaper* au contact sans perdre un PV, la Frénésie passe de 21 à 42 tirs sur la
