@@ -8,7 +8,7 @@
 html,body{margin:0;height:100%;background:#0e0b12;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
 #c{image-rendering:pixelated;image-rendering:crisp-edges}
-#h{pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges}
+#h{pointer-events:none}
 #gear{position:absolute;top:10px;right:10px;z-index:5;width:46px;height:46px;border-radius:12px;border:1px solid #54425c;background:rgba(30,22,36,.85);color:#e8dcc4;font-size:22px;cursor:pointer}
 #panel{position:absolute;top:0;right:0;bottom:0;width:min(340px,100%);z-index:6;background:rgba(18,13,22,.96);border-left:1px solid #54425c;color:#e8dcc4;font:13px Tahoma,Verdana,sans-serif;letter-spacing:.02em;overflow-y:auto;padding:14px 16px 28px;box-sizing:border-box;display:none;touch-action:pan-y}
 #panel.open{display:block}
@@ -122,16 +122,32 @@ const cv=document.getElementById('c'),gctx=cv.getContext('2d',{alpha:false}),hc=
 let ctx=gctx;const PX=2,BW=480,BH=320;
 const W=960,H=640,WALL=64,DOOR=40;
 const R={x:WALL,y:WALL,w:W-2*WALL,h:H-2*WALL};R.r=R.x+R.w;R.b=R.y+R.h;R.cx=R.x+R.w/2;R.cy=R.y+R.h/2;
-let K=1,EDOPEN=false;const EDW=330;   // largeur du panneau de l'editeur
+let K=1,HK=1,EDOPEN=false;const EDW=330;   // largeur du panneau de l'editeur
+/* ---------- MISE A L'ECHELLE ----------
+   Deux regles, et le rendu cesse d'etre flou.
+
+   1. Un pixel du jeu doit occuper un nombre ENTIER de pixels ecran. Sinon
+      l'agrandissement donne des pixels de tailles inegales : 3 px ici, 4 px
+      la, ce que l'oeil lit comme du flou meme avec image-rendering pixelated.
+
+   2. Le HUD ne doit pas vivre dans le meme petit tampon que le jeu. Les
+      textes y etaient traces dans 480x320 puis agrandis : illisibles. Son
+      canvas passe a la resolution reelle de l'ecran, et comme son facteur
+      reste entier, les icones en pixel art restent nettes.            */
 function resize(){
   // l'editeur occupe la gauche : on retrecit et on decale le jeu pour qu'il
   // reste entierement cliquable
   const dispo=EDOPEN?Math.max(320,innerWidth-EDW):innerWidth;
-  const sc=Math.min(dispo/W,innerHeight/H),dpr=Math.min(window.devicePixelRatio||1,2);
-  for(const c of[cv,hc]){c.style.width=W*sc+'px';c.style.height=H*sc+'px';
+  const dpr=Math.min(window.devicePixelRatio||1,3);
+  // combien de pixels ecran pour un pixel du jeu, en nombre entier
+  let z=Math.floor(Math.min(dispo*dpr/BW,innerHeight*dpr/BH));
+  if(!(z>=1))z=1;
+  const cssW=BW*z/dpr,cssH=BH*z/dpr;
+  for(const c of[cv,hc]){c.style.width=cssW+'px';c.style.height=cssH+'px';
     c.style.marginLeft=(EDOPEN?EDW/2:0)+'px';}
   cv.width=BW;cv.height=BH;
-  K=sc*dpr;hc.width=BW;hc.height=BH;
+  hc.width=BW*z;hc.height=BH*z;
+  K=z;HK=z/PX;                      // HK : unites monde -> pixels du HUD
   document.getElementById('rot').style.display=innerHeight>innerWidth?'flex':'none';
 }
 addEventListener('resize',resize);resize();
@@ -391,7 +407,19 @@ function noise(d,v=.1,fc=1200){
    On empile trois couches — un claquement haut, un corps median, un coup de
    grosse caisse — et le coup prend du volume sans couter plus cher.     */
 const SFX={
-  shoot(){noise(.022,.022,2600+Math.random()*800);tone(520,.03,'square',.022,-260)},
+  /* Le tir etait joue a chaque projectile : a haute cadence ca devenait un
+     grésillement agressif. On limite a un son toutes les 55 ms, et plus les
+     tirs s'enchainent, plus on baisse et on assombrit le claquement.   */
+  shoot(){
+    const t=AC?AC.currentTime:0;SFX._tot=(SFX._tot|0)+1;
+    if(t-SFX._t<.055){SFX._n++;return;}
+    SFX._joues=(SFX._joues|0)+1;
+    const dense=Math.min(1,SFX._n/9);SFX._n=0;SFX._t=t;
+    const v=.022*(1-dense*.55),f=2600+Math.random()*800-dense*1100;
+    noise(.022,v,Math.max(900,f));
+    if(dense<.5)tone(520-dense*180,.03,'square',.022*(1-dense*.6),-260);
+  },
+  _t:0,_n:0,
   hit(){noise(.05,.14,2600);noise(.1,.1,900);
         tone(210,.07,'square',.06,-110);tone(72,.11,'sine',.09,-26)},
   kill(){noise(.1,.16,2200);noise(.3,.2,520);
@@ -1797,7 +1825,12 @@ function waveDef(n,w){
   return a;
 }
 function mk(type,x,y){
-  const hm=1+(roomNum-1)*.12;
+  /* La puissance du joueur est geometrique : 26 de DPS avec une arme, 2299
+     avec huit, soit 88 fois plus. Une montee lineaire des PV (x4,5 sur toute
+     la partie) laissait les ennemis fondre en trois centiemes de seconde des
+     l'etage 5. En geometrique, le temps pour tuer passe de 0,64 s a 0,15 s :
+     on se sent quatre fois plus fort, sans que le jeu cesse d'exister.   */
+  const hm=Math.pow(1.115,roomNum-1);
   const e={room:floor&&floor.mapMode?cur:null,home:floor&&floor.mapMode?{x:R.x,r:R.r,y:R.y,b:R.b}:null,grace:.5,type,x,y,kx:0,ky:0,flash:0,t:Math.random()*10,id:Math.random()*6.28,state:0,st:0,dx:0,dy:0};
   if(type==='fly'){e.r=12;e.hp=4;e.sp=95;}
   if(type==='gaper'){e.r=20;e.hp=15;e.sp=55;}
@@ -2315,9 +2348,13 @@ function update(dt){
         doorsOpen=true;clearBullets(0,0,-1);lobs=[];clouds=[];SFX.door();shake=Math.max(shake,5);
         P.hp=Math.min(stats.maxHp,P.hp+1+(stats.band?1:0));
         const ty=cur?cur.type:'fight';
-        if(ty==='boss'){newItem(R.cx+90,R.cy-30);newWeapon(R.cx-90,R.cy-30);if(floorL<LEVELS.length-1){trap={x:R.cx,y:R.cy+40};banner={n:'Une trappe s\'ouvre…',d:'Descends quand tu es prêt',t:3};}}
+        if(ty==='boss'){newItem(R.cx+90,R.cy-30);newWeapon(R.cx-90,R.cy-30);
+          if(item&&witem){item.duo=1;witem.duo=1;}
+          if(floorL<LEVELS.length-1){trap={x:R.cx,y:R.cy+40};banner={n:'Une trappe s\'ouvre…',d:'Descends quand tu es prêt',t:3};}}
         else if(ty==='mini'){newItem(R.cx,R.cy);dropPill(R.cx+60,R.cy+40);}
-        else if(ty==='challenge'){newItem(R.cx-80,R.cy);newWeapon(R.cx+80,R.cy);dropPill(R.cx,R.cy+70);
+        else if(ty==='challenge'){newItem(R.cx-80,R.cy);newWeapon(R.cx+80,R.cy);
+          if(item&&witem){item.duo=1;witem.duo=1;}
+          dropPill(R.cx,R.cy+70);
           banner={n:'Défi relevé',d:'',t:2.2};}
         if(ty==='boss'){dropPill(R.cx-40,R.cy+90);dropPill(R.cx+40,R.cy+90);}
         if(ty==='fight'&&Math.random()<.5)dropPill(R.cx+rnd(-80,80),R.cy+rnd(30,80));
@@ -2326,7 +2363,9 @@ function update(dt){
     }
   }
   if(witem){witem.t+=dt;
-    if(Math.hypot(P.x-witem.x,P.y-witem.y)<30){const k=witem.k;P.arms[k]=(P.arms[k]||0)+1;P.weapon=k;const wd=WEAPONS[k];
+    if(Math.hypot(P.x-witem.x,P.y-witem.y)<30){
+      if(witem.duo&&item){burst(item.x,item.y,14,'#6f6558',150,.5,2);item=null;}
+      const k=witem.k;P.arms[k]=(P.arms[k]||0)+1;P.weapon=k;const wd=WEAPONS[k];
       banner={n:wd.n+(P.arms[k]>1?' ×'+P.arms[k]:''),d:wd.d+' · s\'ajoute à tes armes',t:3.2};SFX.pickup();flashWhite=.3;
       burst(witem.x,witem.y,20,'#e8dcc4',200,.6,3);witem=null;checkSyn();}}
   for(let i=wares.length-1;i>=0;i--){const w=wares[i];w.t+=dt;
@@ -2344,6 +2383,7 @@ function update(dt){
   if(item){
     item.t+=dt;
     if(Math.hypot(P.x-item.x,P.y-item.y)<28){
+      if(item.duo&&witem){burst(witem.x,witem.y,14,'#6f6558',150,.5,2);witem=null;}
       const def=ITEMS[item.idx];def.f(stats);owned.push(item.idx);takeDose(def.dose);setTimeout(checkSyn,50);
       {const c=ownedN(item.idx);banner={n:def.n+(c>1?' ×'+c:''),d:def.d+(c>1?' · l\'effet se rempile':''),t:3.2};}P.pow=.8;SFX.pickup();flashWhite=.35;shake=Math.max(shake,4);
       burst(item.x,item.y,24,'#ffe9a8',200,.7,3);item=null;
@@ -3512,7 +3552,7 @@ function drawItem(){
 function render(){
   ctx=gctx;ctx.setTransform(1/PX,0,0,1/PX,0,0);ctx.imageSmoothingEnabled=false;
   hctx.setTransform(1,0,0,1,0,0);hctx.clearRect(0,0,hc.width,hc.height);
-  hctx.setTransform(1/PX,0,0,1/PX,0,0);hctx.imageSmoothingEnabled=false;
+  hctx.setTransform(HK,0,0,HK,0,0);hctx.imageSmoothingEnabled=false;
   ctx.fillStyle='#0e0b12';ctx.fillRect(0,0,W,H);
   ctx.save();
   const sk=shake*T.shake;
@@ -3545,6 +3585,13 @@ function render(){
     else if(w.kind==='item')itemIcon(ITEMS[w.idx],w.x,w.y+10+bob);
     else drawSpr(PILL,w.x,w.y+4+bob,1.6,1.6);
     for(let q=0;q<w.cost;q++)heart(w.x-(w.cost-1)*7+q*14,w.y+34,6,1);}
+  if(item&&item.duo&&witem){
+    const a=.12+Math.sin(time*3)*.05;
+    ctx.strokeStyle='rgba(255,233,168,'+(a*2.4)+')';ctx.lineWidth=2;ctx.setLineDash([6,6]);
+    ctx.beginPath();ctx.moveTo(item.x,item.y+6);ctx.lineTo(witem.x,witem.y+6);ctx.stroke();ctx.setLineDash([]);
+    ctx.font='700 15px Tahoma,Verdana,sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';
+    ctx.fillStyle='rgba(255,233,168,.75)';
+    ctx.fillText('un seul',(item.x+witem.x)/2,Math.min(item.y,witem.y)-30);}
   drawItem();
   if(witem){const bob=Math.round(Math.sin(witem.t*3)*2)*2;ctx.fillStyle='#3a3032';ctx.strokeStyle='#0a060e';ctx.lineWidth=2;ctx.beginPath();ctx.rect(witem.x-24,witem.y+6,48,14);ctx.fill();ctx.stroke();
     ctx.fillStyle='rgba(150,220,255,'+(.15+Math.sin(witem.t*4)*.05)+')';circle(witem.x,witem.y-6+bob,32);drawW(witem.k,witem.x,witem.y+6+bob,1);}
@@ -4948,7 +4995,7 @@ function edRender(){
   if(ED.kind==='wall'){ctx.fillStyle='#fff';
     for(const[x,y]of[[B.x,cy],[B.r,cy],[cx,B.y],[cx,B.b]])ctx.fillRect(x-6,y-6,12,12);}
   ctx=hctx;hctx.setTransform(1,0,0,1,0,0);hctx.clearRect(0,0,hc.width,hc.height);
-  hctx.setTransform(1/PX,0,0,1/PX,0,0);hctx.imageSmoothingEnabled=false;
+  hctx.setTransform(HK,0,0,HK,0,0);hctx.imageSmoothingEnabled=false;
   ctx.font='700 16px Tahoma,Verdana,sans-serif';ctx.textAlign='left';ctx.textBaseline='top';
   ctx.fillStyle='rgba(10,7,12,.75)';ctx.fillRect(W-430,8,420,54);
   ctx.fillStyle='#ffe9a8';ctx.fillText('ÉDITEUR — '+ED.cur.name,W-418,14);
@@ -4983,7 +5030,7 @@ function loop(now){
 P={x:R.cx,y:R.cy,vx:0,vy:0,kx:0,ky:0,hp:6,r:13,inv:0,cd:0,eye:1,recoil:0,fx:0,fy:1};
 stats={maxHp:6};enemies=[];tears=[];eproj=[];parts=[];spawnQ=[];doorsOpen=false;item=null;banner=null;roomNum=1;
 (function wait(){if(ready()){genFloor(0);cur=floor.start;roomNum=1;setupRoom(1);buildRoomGfx();cur=null;loaded=true;}else setTimeout(wait,50);})();
-window.__ld={ledge(x,y){return onLedge(x,y)},get rattrapages(){return[RATTN,TIRAGES]},razRatt(){RATTN=0;TIRAGES=0;},courbe(n){
+window.__ld={ledge(x,y){return onLedge(x,y)},floor2(f){startFloor(f);return floorL},get roomNum(){return roomNum},offreDuo(){newItem(R.cx+90,R.cy-30);newWeapon(R.cx-90,R.cy-30);if(item&&witem){item.duo=1;witem.duo=1;}return 1},duoEtat(){return{presents:[item?'objet':null,witem?'arme':null].filter(Boolean),item:item?{x:item.x,y:item.y}:null,arme:witem?{x:witem.x,y:witem.y}:null}},razSon(){SFX._joues=0;SFX._tot=0;},sonTirs(){return{sons:SFX._joues|0,tirs:SFX._tot|0}},get rattrapages(){return[RATTN,TIRAGES]},razRatt(){RATTN=0;TIRAGES=0;},courbe(n){
   /* DPS median obtenu avec k armes et k+1 objets, sans rattrapage, pour
      calibrer ce qu'on peut raisonnablement attendre a chaque etape. */
   const sauveA=P.arms,sauveO=owned,sauveS=JSON.parse(JSON.stringify(stats)),sauveR=T.rattrap;
