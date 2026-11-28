@@ -144,7 +144,8 @@ le navigateur.
 |---|---|
 | Choisir le décor | boutons *Hôpital A/B*, *Carrefour*, *Rue large*, *Rue longue* |
 | Poser un prop | choisir *Props*, cliquer une vignette, cliquer dans la salle |
-| Garer une voiture dans le sens de la rue | activer *Pivoté* avant de la poser |
+| Pivoter | *Orientation* : 0°, 90°, 180°, 270° — s'applique à la pose |
+| Pivoter un prop déjà posé | touche `R` avec la souris dessus (dans le vide, `R` change l'orientation courante) |
 | Poser un ennemi | choisir *Ennemis*, choisir le type, cliquer |
 | Déplacer | glisser l'élément |
 | Effacer | clic droit dessus, ou *Annuler le dernier* |
@@ -285,6 +286,25 @@ celui par lequel tu es entré — tu ne peux donc pas t'enfermer.
 
 Chaque morceau s'affiche en vignette ; clique pour l'inclure ou l'exclure,
 puis *Importer*. Ils rejoignent « Mes props ».
+
+## Rotation des props
+
+Une clé de prop peut porter un suffixe : `|1` un quart de tour à gauche, `|2`
+un demi-tour, `|3` un quart à droite. `|h` reste accepté, c'est l'ancien nom de
+`|1`, donc les salles déjà enregistrées se rechargent telles quelles.
+
+La rotation s'applique à **toutes** les familles de props — rue, hôpital,
+plante et imports — alors qu'elle était réservée aux props de rue. Elle fait
+tourner trois choses d'un coup :
+
+1. les dimensions (`propDims` échange largeur et hauteur sur un quart de tour) ;
+2. l'empreinte au sol (`footRot` fait tourner le rectangle normalisé), donc la
+   **hitbox suit** — un lit couché bloque sur sa longueur ;
+3. le dessin (`drawProp` tourne autour du centre, les angles sont des multiples
+   de 90° et les dimensions paires, donc les pixels restent nets).
+
+Vérifié : `bed1` passe de 26×58 à 58×26 et sa hitbox de 42×101 à 101×42 ; en
+jeu, le joueur est arrêté net à l'entrée de la boîte du lit pivoté.
 
 ## Profondeur et occlusion
 
