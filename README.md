@@ -215,3 +215,45 @@ spécialisation. 21 + 6 règles couvrent mécaniquement les 190 paires.
 
 **Résultat mesuré : 190 paires d'armes sur 190 produisent au moins une
 synergie, contre 30 avant.** 51 synergies nommées + 27 de famille = 78.
+
+## Zones de salle (éditeur)
+
+Éditeur → **Zones**. Glisse sur le jeu pour tracer un rectangle, clique dedans
+pour l'effacer.
+
+| Zone | Couleur | Effet en jeu |
+|---|---|---|
+| **Mur** | rouge | collision infranchissable, en plus des props |
+| **Devant** | bleu | ce morceau de décor est redessiné par-dessus les personnages |
+| **Rebord** | vert | le héros y paraît 16 % plus grand, comme s'il était plus proche |
+
+Et quatre interrupteurs **Portes** : un côté muré est bloqué en jeu, sauf
+celui par lequel tu es entré — tu ne peux donc pas t'enfermer.
+
+## Découper une planche de props
+
+Éditeur → *Importer mes assets* → **Une planche**. Deux modes :
+
+- **Automatique** : détection par composantes connexes sur la transparence.
+  Sur la planche de rue fournie, 72 morceaux sortent correctement isolés.
+- **Grille** : découpe en lignes × colonnes réglables, chaque case étant
+  ensuite rognée de ses bords transparents.
+
+Chaque morceau s'affiche en vignette ; clique pour l'inclure ou l'exclure,
+puis *Importer*. Ils rejoignent « Mes props ».
+
+## Profondeur et occlusion
+
+Les obstacles du mode carte sont triés par profondeur et le mobilier ne bloque
+que par sa base : on passe donc derrière la partie haute d'une étagère. La
+bande de mur au-dessus de chaque salle repasse au premier plan. Dès qu'un
+décor te recouvre, tu es redessiné en **silhouette translucide** pour ne
+jamais te perdre de vue.
+
+## Statistiques à l'écran
+
+Panneau à gauche, neuf valeurs avec icônes : DPS, dégâts, cadence, nombre de
+tirs, chance de critique, dégâts critiques, vitesse de déplacement, vitesse
+des projectiles, portée. Dessous, des pastilles pour les effets actifs du
+profil de tir (feu, toxique, gel, arc, perforation, ricochet, vol de vie,
+tête chercheuse, explosion).
