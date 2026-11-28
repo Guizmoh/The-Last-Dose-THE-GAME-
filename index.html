@@ -690,7 +690,7 @@ function updGen(e,dt,d,nx,ny){
 const DECAL={toxi:'#8a2a2a',dog:'#5a3a1a',fly:'#efe8dc',gaper:'#8a2a2a',spitter:'#d9822b',charger:'#dfe9ee',police:'#1f2f5a',nurse:'#e8d6d6',dealer:'#4d5446',double:'#e9f0f2'};
 
 let orbs=[],mines=[],allies=[],wares=[],pills=[],pops=[],zones=[],rains=[],witem=null,lobs=[],stuck=[],clouds=[],corpses=[],P,stats,enemies,tears,eproj,parts,spawnQ,roomNum,doorsOpen,wave,waveDelay,item,banner,shake=0,hitstop=0,flashRed=0,flashWhite=0,time=0,fade=0,deathT=0,owned=[],hintT=0;
-let fc,dc,dctx,curFG=null,props=[],fxs=[],loaded=false;
+let fc,dc,dctx,curFG=null,curFGT=null,props=[],fxs=[],loaded=false;
 fc=document.createElement('canvas');fc.width=BW;fc.height=BH;
 dc=document.createElement('canvas');dc.width=BW;dc.height=BH;dctx=dc.getContext('2d');
 dctx.setTransform(1/PX,0,0,1/PX,0,0);dctx.imageSmoothingEnabled=false;
@@ -913,7 +913,7 @@ function drawProp(p){
 }
 const DOORR={t:{x:422,y:17,w:117,h:103},b:{x:422,y:560,w:117,h:62},l:{x:50,y:292,w:42,h:96},r:{x:868,y:292,w:42,h:96}};
 function buildRoomGfx(){
-  if(cur&&cur.gfx){fc=cur.gfx.fc;dc=cur.gfx.dc;dctx=cur.gfx.dctx;curFG=cur.gfx.fg||null;return;}
+  if(cur&&cur.gfx){fc=cur.gfx.fc;dc=cur.gfx.dc;dctx=cur.gfx.dctx;curFG=cur.gfx.fg||null;curFGT=cur.gfx.fgT||null;return;}
   fc=document.createElement('canvas');fc.width=BW;fc.height=BH;
   const g=fc.getContext('2d');g.setTransform(1/PX,0,0,1/PX,0,0);g.imageSmoothingEnabled=false;
   g.fillStyle='#0b0909';g.fillRect(0,0,W,H);
@@ -950,6 +950,13 @@ function buildRoomGfx(){
   for(let i=0,n=3+Math.floor(Math.random()*4);i<n;i++)stain(Math.floor(Math.random()*4),rnd(R.x+40,R.r-40),rnd(R.y+40,R.b-40),rnd(0,6.28),rnd(.4,.8),.55);
   {const vg=g.createRadialGradient(R.cx,R.cy,170,R.cx,R.cy,560);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.45)');g.fillStyle=vg;g.fillRect(0,0,W,H);}
   if(!room.st&&Math.random()<.4){const ex=RM.hp.props.exit.r,sd=pick(Object.keys(cur?cur.n:{t:1}).filter(k=>k==='t')||['t']);if(sd)g.drawImage(HPI,ex[0],ex[1],ex[2],ex[3],R.cx+70,18,ex[2]*PX,ex[3]*PX);}
+  // bande du mur haut : la tete qui depasse passe derriere
+  let fgT=null;
+  {const y1=Math.round((R.y+4)/PX);
+   if(y1>2){fgT=document.createElement('canvas');fgT.width=BW;fgT.height=y1;
+     const gt=fgT.getContext('2d');gt.imageSmoothingEnabled=false;
+     gt.drawImage(fc,0,0,BW,y1,0,0,BW,y1);}}
+  curFGT=fgT;
   let fg=null;
   if(room.st&&room.fgY){
     const y0=Math.round(room.fgY/PX);
@@ -958,7 +965,7 @@ function buildRoomGfx(){
     gf.drawImage(fc,0,y0,BW,BH-y0,0,y0,BW,BH-y0);
   }
   curFG=fg;
-  if(cur)cur.gfx={fc,dc,dctx,fg};
+  if(cur)cur.gfx={fc,dc,dctx,fg,fgT};
 }
 // taches de sang : 0 petite, 1 grosse, 2 traînée, 3 flaque
 function stain(i,x,y,ang,sc,al=.9){
@@ -1163,7 +1170,12 @@ function startMap(L,how){
   floor={L,mapMode:true,list:rooms,walk,start:rooms.find(r=>r.type==='start'),trig:[[700,890],[1500,890],[2300,890]].map(([x,y])=>({x:x+MOFF*2,y:y+MOFF*2,done:false}))};floorL=L;cleared0=0;
   if(0)
   floor={L,mapMode:true,list:rooms,walk,start:rooms.find(r=>r.type==='start')};floorL=L;
-  props=M.obst.map(a=>({col:WR(a),x:0,y:0,obst:1}));
+  props=M.obst.map(a=>{
+    const col=WR(a),w=a[2]-a[0],h=a[3]-a[1],o={col,x:0,y:0,obst:1,art:{x0:col.x0,y0:col.y0,x1:col.x1,y1:col.y1}};
+    if(w<=130&&h<=80){                       // mobilier : collision reduite au pied
+      const bas=Math.max(36,Math.round((col.y1-col.y0)*.5));
+      o.col={x0:col.x0,y0:col.y1-bas,x1:col.x1,y1:col.y1};}
+    return o;});
   dc=document.createElement('canvas');dc.width=MW;dc.height=MH;dctx=dc.getContext('2d');dctx.setTransform(1/PX,0,0,1/PX,0,0);dctx.imageSmoothingEnabled=false;
   let r=floor.start;if(how==='-boss')r=rooms.find(q=>q.type==='boss');if(how==='-mini')r=rooms.find(q=>q.type==='mini');
   if(location.hash.startsWith('#ennemi')){r.type='fight';r.cleared=false;r.waves=[0,1];}
@@ -2528,13 +2540,29 @@ function render(){
     ctx.fillStyle='rgba(20,10,28,'+(.2+p*.5)+')';circle(q.x,q.y,p*10);
   }
   const list=[];
+  if(MM&&WCV)for(const p of props){
+    if(!p.obst)continue;
+    const c=p.art||p.col,w=c.x1-c.x0,h=c.y1-c.y0;
+    if(c.x1<camX-40||c.x0>camX+W+40||c.y1<camY-40||c.y0>camY+H+40)continue;
+    list.push({y:c.y1,f:()=>ctx.drawImage(WCV,c.x0/2,c.y0/2,w/2,h/2,c.x0,c.y0,w,h)});}
   for(const e of enemies)list.push({y:e.y+e.r+(e.type==='fly'?40:0),f:()=>drawEnemy(e)});
   for(const p of props)if(!p.obst)list.push({y:p.y,f:()=>drawProp(p)});
   list.push({y:P.y+P.r,f:drawPlayer});
   list.sort((a,b)=>a.y-b.y);for(const o of list)o.f();
   for(const c of corpses)drawEn(c.S[Math.min(c.S.length-1,Math.floor(c.t/.16))],c.x,c.y,c.flip);
-  // le bas du decor repasse devant : on marche derriere le muret
+  // le decor repasse devant : on marche derriere les murs
+  if(MM&&WCV){
+    // en mode carte, la bande de mur au-dessus de chaque salle visible
+    for(const r of floor.list){const w=r.w;
+      if(w.x1<camX-40||w.x0>camX+W+40)continue;
+      const y0=Math.max(0,w.y0-120),y1=w.y0+6;
+      if(y1<camY-10||y0>camY+H+10)continue;
+      ctx.drawImage(WCV,(w.x0-24)/2,y0/2,(w.x1-w.x0+48)/2,(y1-y0)/2,w.x0-24,y0,w.x1-w.x0+48,y1-y0);}
+  }else{
+    if(curFGT)ctx.drawImage(curFGT,0,0,W,curFGT.height*PX);
+  }
   if(curFG)ctx.drawImage(curFG,0,0,W,H);
+  if(playerCache()){ctx.save();ctx.globalAlpha=.42;drawPlayer();ctx.restore();}
   if(T.hitbox&&state==='play')drawHitboxes();
   for(const z of zones){const a=Math.min(1,z.t*3,(z.d-z.t)*2)*(.25+Math.sin(z.t*6)*.08);ctx.fillStyle='rgba(80,220,120,'+a+')';ctx.beginPath();ctx.ellipse(z.x,z.y,z.r,z.r*.6,0,0,6.3);ctx.fill();
     ctx.strokeStyle='rgba(140,255,170,'+(a*2)+')';ctx.lineWidth=2;ctx.stroke();}
@@ -2728,6 +2756,23 @@ function doseVial(px,py,pw,ph,f,col,hot){
    jaune = obstacle · bleu pointille = decor traversable · rouge = contact
    ennemi · vert = projectile joueur · violet = projectile ennemi ·
    blanc = ta hitbox reelle (4 px, 24 px au-dessus de tes pieds).          */
+/* Quand un decor passe devant toi, on te redessine en silhouette par-dessus :
+   on reste cache, mais jamais perdu de vue.                               */
+function playerCache(){
+  if(state!=='play'||!P)return false;
+  const bx0=P.x-22,bx1=P.x+22,by0=P.y-46,by1=P.y+10,ps=P.y+P.r;
+  const chevauche=(x0,y0,x1,y1)=>x0<bx1&&x1>bx0&&y0<by1&&y1>by0;
+  if(floor&&floor.mapMode){
+    for(const p of props){if(!p.obst)continue;const c=p.art||p.col;
+      if(c.y1>ps&&chevauche(c.x0,c.y0,c.x1,c.y1))return true;}
+    for(const r of floor.list){const w=r.w;
+      if(chevauche(w.x0-24,Math.max(0,w.y0-120),w.x1+24,w.y0+6))return true;}
+    return false;
+  }
+  if(curFGT&&by0<R.y+4)return true;
+  if(curFG&&room&&room.fgY&&by1>room.fgY)return true;
+  return false;
+}
 function drawHitboxes(){
   ctx.lineWidth=2;
   for(const p of props){
