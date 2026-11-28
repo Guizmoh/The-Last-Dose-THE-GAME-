@@ -354,11 +354,17 @@ function noise(d,v=.1,fc=1200){
   g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
   s.connect(f);f.connect(g);g.connect(AC.destination);s.start(t);s.stop(t+d+.02);
 }
+/* Les impacts etaient un bruit blanc seul : ca claque mais ca ne pese rien.
+   On empile trois couches — un claquement haut, un corps median, un coup de
+   grosse caisse — et le coup prend du volume sans couter plus cher.     */
 const SFX={
-  shoot(){noise(.022,.022,2600+Math.random()*800)},
-  hit(){noise(.07,.12,1800);tone(180,.06,'square',.05,-80)},
-  kill(){noise(.22,.18,900);tone(140,.2,'sawtooth',.07,-100)},
-  hurt(){tone(300,.3,'sawtooth',.12,-230);noise(.25,.15,600)},
+  shoot(){noise(.022,.022,2600+Math.random()*800);tone(520,.03,'square',.022,-260)},
+  hit(){noise(.05,.14,2600);noise(.1,.1,900);
+        tone(210,.07,'square',.06,-110);tone(72,.11,'sine',.09,-26)},
+  kill(){noise(.1,.16,2200);noise(.3,.2,520);
+         tone(150,.24,'sawtooth',.09,-110);tone(58,.3,'sine',.12,-20);
+         tone(330,.08,'triangle',.05,-160,.02)},
+  hurt(){tone(300,.3,'sawtooth',.12,-230);noise(.25,.15,600);tone(64,.26,'sine',.11,-18)},
   pop(){noise(.04,.05,3000)},
   pickup(){[523,659,784,1046].forEach((f,i)=>tone(f,.15,'triangle',.08,0,i*.07))},
   door(){tone(110,.4,'square',.06,40);noise(.3,.08,400)},
@@ -371,7 +377,7 @@ const SFX={
 const keys={};let state='title';
 addEventListener('keydown',e=>{
   keys[e.code]=true;initAudio();
-  if(e.code==='KeyM')muted=!muted;
+  if(e.code==='KeyM'){muted=!muted;if(muted)ambArret();else if(state==='play')ambEtage(floorL);}
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
   if(e.code==='Escape'){if(ED.on){edClose();return;}setPanel(!paused);}
   if(ED.on){
@@ -829,7 +835,7 @@ function checkTransf(){
 }
 let synOn=[];
 function checkSyn(){profRaz();checkTransf();for(const y of SYN)if(synOk(y)&&!synOn.includes(y.n)){synOn.push(y.n);banner={n:'SYNERGIE : '+y.n,d:y.d,t:3.5};flashWhite=.4;SFX.pickup();}synOn=synOn.filter(nm=>synOk(SYN.find(y=>y.n===nm)));}
-let lasers=[],waves=[],fakes=[],muzz=[],shells=[],SHOTS=0;
+let lasers=[],waves=[],fakes=[],muzz=[],shells=[],SHOTS=0,START=0;
 function drawW(k,x,y,sc=1){
   const g=WICO&&WICO[k];
   if(g){const w=g.width*PX*sc,h=g.height*PX*sc;ctx.drawImage(g,Math.round((x-w/2)/2)*2,Math.round((y-h)/2)*2,w,h);return;}
@@ -1403,6 +1409,7 @@ function drawFx(){
 /* ---------- JEU ---------- */
 function startGame(){
   initAudio();
+  START=time;
   stats={dmg:3.5,rateM:1,speedM:1,rangeM:1,sizeM:1,tsM:1,shots:'single',bounce:0,maxHp:6,dose:0,tol:0,euph:0,od:0,homing:0,wob:0,pierce:0,burn:0,culpa:0,ally:0,shroom:0,
     crit:0,critM:2,fam:0,rollF:0,nAdd:0,bouclier:0,bombs:2,bombDmg:1,bombRad:1,bombFuse:1,bombFrag:0,demineur:0,ceinture:0};kick={x:0,y:0};
   owned=[];
@@ -1590,7 +1597,45 @@ function inWalk(x,y){
     if(!ok)return false;if(!doorsOpen&&cur)for(const l of cur.locks)if(px>=l.x0&&px<=l.x1&&py>=l.y0&&py<=l.y1&&!(px>=cur.w.x0&&px<=cur.w.x1&&py>=cur.w.y0&&py<=cur.w.y1))return false;}
   return true;
 }
-function startFloor(L,how){
+/* ---------- AMBIANCE PAR ETAGE ----------
+   Un bourdon grave et un battement lent, differents a chaque etage. Deux
+   oscillateurs en tout : ca tient dans le budget et ca donne une couleur. */
+let AMB=null;
+const AMBI=[
+ {f:54,t:'sawtooth',v:.030,bat:1.30,bf:150},   // La Rue
+ {f:48,t:'sine',    v:.034,bat:1.00,bf:120},   // La Rechute
+ {f:62,t:'triangle',v:.028,bat:1.55,bf:190},   // Le Centre
+ {f:72,t:'sawtooth',v:.032,bat:2.10,bf:240},   // L'Overdose
+ {f:41,t:'sine',    v:.038,bat:0.78,bf:96 },   // Le Manque
+ {f:88,t:'sine',    v:.022,bat:0.55,bf:300},   // Le Neant
+ {f:58,t:'triangle',v:.030,bat:1.15,bf:170},   // La Toile
+ {f:45,t:'sawtooth',v:.036,bat:1.80,bf:135}    // Le Reveil
+];
+function ambArret(){
+  if(!AMB)return;
+  try{AMB.o.stop();}catch(e){}
+  clearInterval(AMB.iv);AMB=null;
+}
+function ambEtage(i){
+  if(!AC)return;
+  ambArret();
+  if(muted)return;
+  const d=AMBI[Math.min(AMBI.length-1,Math.max(0,i))];
+  const o=AC.createOscillator(),g=AC.createGain(),f=AC.createBiquadFilter();
+  o.type=d.t;o.frequency.value=d.f;
+  f.type='lowpass';f.frequency.value=d.bf;
+  g.gain.value=0;
+  o.connect(f);f.connect(g);g.connect(AC.destination);
+  o.start();
+  g.gain.linearRampToValueAtTime(d.v,AC.currentTime+2.5);
+  // un battement lent, comme un coeur au loin
+  const iv=setInterval(()=>{
+    if(muted||!AC)return;
+    tone(d.f*.52,.16,'sine',d.v*1.5,-6);
+  },d.bat*1000);
+  AMB={o,g,iv};
+}
+function startFloor(L,how){ambEtage(L);
   camX=camY=0;camFX=camFY=null;if(LEVELS[L].map){startMap(L,how);return;}
   genFloor(L);let r=floor.start;
   if(how==='-boss')r=floor.list.find(q=>q.type==='boss');
@@ -1736,7 +1781,7 @@ function hurt(dmg,sx,sy){
   const dx=P.x-sx,dy=P.y-sy,d=Math.hypot(dx,dy)||1;
   P.kx=dx/d*240;P.ky=dy/d*240;
   SFX.hurt();burst(P.x,P.y,8,'#d8404a',160,.5,3);fxBurst(P.x,P.y+P.r,.45);stain(0,P.x,P.y+8,rnd(0,6.28),.4,.8);
-  if(P.hp<=0){P.hp=0;state='dead';deathT=0;stain(3,P.x,P.y+P.r,0,.8,.95);SFX.die();burst(P.x,P.y,30,'#f1e6cf',220,.9,4);}
+  if(P.hp<=0){P.hp=0;state='dead';deathT=0;ambArret();stain(3,P.x,P.y+P.r,0,.8,.95);SFX.die();burst(P.x,P.y,30,'#f1e6cf',220,.9,4);}
 }
 function killEnemy(e){
   enemies.splice(enemies.indexOf(e),1);
@@ -3929,11 +3974,72 @@ function drawTitle(){
   ctx.font='700 19px Impact,Haettenschweiler,"Arial Black",sans-serif';ctx.fillStyle='rgba(255,233,168,'+(.6+Math.sin(now/300)*.4)+')';
   ctx.fillText(isTouch?'Touche un personnage pour jouer':'Clique sur un personnage · ou ← → puis Entrée',W/2,H-50);
 }
+/* ---------- RECAPITULATIF DE PARTIE ----------
+   Ce qu'on a construit, ce qu'on a declenche, et en combien de temps. Une
+   partie sans bilan ne se raconte pas, et ne donne pas envie d'y retourner. */
+function dureeTexte(sec){
+  const m=Math.floor(sec/60),r=Math.floor(sec%60);
+  return m+' min '+(r<10?'0':'')+r+' s';
+}
+function drawBilan(titre,sstitre){
+  ctx.fillStyle='rgba(8,5,12,.965)';ctx.fillRect(0,0,W,H);
+  ctx.textAlign='center';ctx.textBaseline='top';
+  ctx.font='700 46px Impact,Haettenschweiler,sans-serif';
+  ctx.fillStyle='#ffe9a8';ctx.fillText(titre,W/2,40);
+  ctx.font='17px Tahoma,Verdana,sans-serif';ctx.fillStyle='#cdbb9a';
+  ctx.fillText(sstitre,W/2,96);
+
+  const armes=Object.keys(P.arms||{}).filter(k=>P.arms[k]);
+  const objets=[...new Set(owned)].map(i=>ITEMS[i]&&ITEMS[i].n).filter(Boolean);
+  const col=[
+    ['Étage atteint',(floorL+1)+' · '+LEVELS[floorL].name],
+    ['Durée',dureeTexte(time-(START||0))],
+    ['Salles nettoyées',String(cleared0)],
+    ['Tolérance',Math.round(Math.min(100,stats.dose))+' %'],
+    ['Dégâts par seconde',String(Math.round(stats.dmg*eff().dmg*prof().dmg*
+       (T.rate*stats.rateM*eff().rate*prof().rate)*Math.max(1,Math.round(prof().n))))]
+  ];
+  ctx.textAlign='left';ctx.font='700 17px Tahoma,Verdana,sans-serif';
+  let y=140;
+  for(const[k,v]of col){
+    ctx.fillStyle='#8f8272';ctx.fillText(k,W/2-300,y);
+    ctx.fillStyle='#efe8dc';ctx.fillText(v,W/2-110,y);y+=27;}
+
+  const bloc=(titre2,liste,x,coul)=>{
+    ctx.textAlign='left';
+    ctx.font='700 15px Impact,Haettenschweiler,sans-serif';
+    ctx.fillStyle='#bfae8e';ctx.fillText(titre2.toUpperCase()+'  ('+liste.length+')',x,140);
+    ctx.font='14px Tahoma,Verdana,sans-serif';ctx.fillStyle=coul;
+    let yy=164;
+    for(const t of liste.slice(0,14)){ctx.fillText('· '+t,x,yy);yy+=19;}
+    if(liste.length>14){ctx.fillStyle='#6f6558';ctx.fillText('… et '+(liste.length-14)+' autres',x,yy);}
+  };
+  bloc('Armes',armes.map(k=>WEAPONS[k].n+(P.arms[k]>1?' ×'+P.arms[k]:'')),W/2+30,'#9ad0ff');
+  bloc('Objets',objets,W/2+210,'#8ce055');
+  if(trOn.length){
+    ctx.textAlign='left';ctx.font='700 15px Impact,Haettenschweiler,sans-serif';
+    ctx.fillStyle='#bfae8e';ctx.fillText('TRANSFORMATIONS',W/2-300,y+14);
+    ctx.font='14px Tahoma,Verdana,sans-serif';ctx.fillStyle='#ff9a4a';
+    ctx.fillText(trOn.join(' · '),W/2-300,y+36);y+=44;}
+  ctx.textAlign='left';ctx.font='700 15px Impact,Haettenschweiler,sans-serif';
+  ctx.fillStyle='#bfae8e';ctx.fillText('SYNERGIES OBTENUES  ('+synOn.length+')',W/2-300,y+14);
+  ctx.font='13px Tahoma,Verdana,sans-serif';ctx.fillStyle='#c58cff';
+  {let yy=y+36,ligne='';
+   for(const nm of synOn){
+     const essai=ligne?ligne+' · '+nm:nm;
+     if(ctx.measureText(essai).width>560){ctx.fillText(ligne,W/2-300,yy);yy+=18;ligne=nm;}
+     else ligne=essai;
+     if(yy>H-56)break;}
+   if(ligne&&yy<=H-56)ctx.fillText(ligne,W/2-300,yy);}
+  ctx.textAlign='center';ctx.font='15px Tahoma,Verdana,sans-serif';ctx.fillStyle='#8f8272';
+  ctx.fillText('Entrée ou R pour recommencer',W/2,H-30);
+}
 function drawEnd(){
   const d=stats.dose,e=d<35?['Le Réveil','Tu acceptes. Tu te réveilles, sobre, fragile, vivant.']:d<75?['La Rechute','Tu as survécu… mais la dose t\'attend déjà.']:['La Destruction','Tu as gagné le combat, pas contre toi-même.'];
-  overlayText(e[0],e[1],'Tolérance finale '+Math.round(Math.min(100,d))+' % · '+stats.tol+' dose(s)');
+  drawBilan(e[0],e[1]);
 }
-function drawDead(){if(deathT<1.1)return;overlayText('Fin de partie','Tu as atteint le niveau '+(floorL+1)+' : '+LEVELS[floorL].name+'.','');}
+function drawDead(){if(deathT<1.1)return;
+  drawBilan('Fin de partie','Tu es tombé dans '+LEVELS[floorL].name+'.');}
 function choose(i){if(!loaded)return;charIdx=i;try{localStorage.setItem('larmes-char',i);}catch(e){}startGame();}
 
 
