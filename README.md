@@ -253,8 +253,26 @@ Deux autres optimisations :
   lumière*.
 
 L'autre raison de la marge : **le sang est tamponné une seule fois** dans un
-canvas de décals persistant (`dctx`) puis jamais redessiné — on peut noyer le
-sol pour un coût nul.
+canvas de décals persistant puis jamais redessiné — on peut noyer le sol pour
+un coût nul.
+
+Il y a **deux** calques de décals, et c'est nécessaire :
+
+| Calque | Dessiné | Pour |
+|---|---|---|
+| `dctx` | avant les murs de devant | flaques au sol |
+| `dcmctx` | après les murs de devant | giclées **sur** les murs |
+
+Sans le second, une giclée posée sur le mur du haut était recouverte par la
+bande de mur (`curFGT`), dessinée plus tard : on ne voyait rien. Les deux
+calques partagent le même repère (`setTransform(1/PX,…)`) ; l'oubli de cette
+ligne sur `dcmctx` envoyait les giclées au double de leurs coordonnées, donc
+hors champ — c'était le vrai bug, pas le choix du calque.
+
+Une mort à moins de **70 px** d'un mur emploie la planche de droite (la variante
+« mur ») : la tache est posée à cheval sur la ligne du mur, remontée d'un
+sixième de sa hauteur, donc nettement plus de giclée sur le mur que de flaque
+au sol, et grossie de 15 %.
 
 Deux curseurs permettent de doser : *densité des effets d'arme* et *lueur des
 projectiles*.
@@ -314,11 +332,34 @@ le navigateur.
 | Dupliquer un prop | `Ctrl+D` avec la souris dessus |
 | Effacer un prop | `Suppr` avec la souris dessus |
 | Déplacer au pixel | flèches (`Maj` : quatre crans) |
+| Redimensionner | `+` / `−` avec la souris dessus (`Maj` : 25 % au lieu de 5 %) |
+| Taille d'origine | `0` |
 | Grille / hitbox / test | `G` / `H` / `T` |
 
 La section *Raccourcis* du panneau liste tout cela dans l'éditeur. Chaque
 geste qui modifie la salle est photographié : la pile d'annulation garde
 quarante pas.
+
+### Taille d'un prop, avant et après la pose
+
+Chaque prop posé porte son propre facteur d'échelle (champ `s`), indépendant
+des autres exemplaires du même prop. Le bloc *À poser → Taille* le règle :
+
+| Réglage | Portée |
+|---|---|
+| Glissière *Taille* (10 → 400 %) | le prop **sélectionné**, au pour-cent près |
+| `−1 %` `+1 %` `−10 %` `+10 %` `100 %` | le prop sélectionné |
+| *Appliquer à tous les « … »* | tous les exemplaires du même prop dans la salle |
+| Glissière *Taille des prochains props* | ce qui sera posé ensuite (retenu entre deux sessions) |
+
+Cliquer un prop déjà posé le sélectionne : un contour bleu pointillé et son
+pourcentage s'affichent dans la vue. La hitbox, la rotation et le tri par
+profondeur suivent la taille, en jeu comme dans l'éditeur — vérifié par un
+lit à 100 % et un lit à 250 % dans la même salle d'éditeur jouée : 42 px et
+104 px de boîte de collision.
+
+L'instantané d'annulation est pris au **début** du glissement de la glissière,
+pas à la fin : annuler revient donc bien à la taille d'avant.
 
 *Enregistrer* ajoute la salle à la bibliothèque (gardée dans le navigateur).
 *Exporter* met tout le JSON dans la zone de texte et dans le presse-papier ;
@@ -516,7 +557,7 @@ Dans *Mes assets*, chaque prop importé porte trois réglages :
 
 | Bouton | Effet |
 |---|---|
-| `−` `+` | échelle par paliers (25, 35, 50, 70, 100, 140, 200 %) — **la hitbox suit** |
+| Glissière + `−` `+` | échelle de 5 à 400 %, au pour-cent près — **la hitbox suit** |
 | *Obstacle / Décor* | bloque le passage, ou se traverse |
 | *Navigateur / Jeu ✓* | garde le prop ici seulement, ou le destine au dossier du jeu |
 
@@ -532,6 +573,10 @@ d'une seule machine et disparaît si on vide le cache ; ce qui passe par
 Vérifié de bout en bout : un prop importé à 50 %, coché *Jeu*, exporté, le
 fichier déposé dans `assets/` et le `localStorage` vidé — au rechargement le
 prop est là, à 30×20 au lieu de 60×40, hitbox comprise.
+
+Cette échelle-ci vaut pour **tous** les exemplaires du prop. Pour ne changer
+qu'un exemplaire déjà posé, c'est *À poser → Taille* (voir plus haut) ; les
+deux se multiplient.
 
 ## Rotation des props
 
@@ -583,6 +628,24 @@ Panneau à gauche, en **abréviations** pour tenir dans la colonne :
 
 Dessous, des pastilles pour les effets actifs du profil de tir (feu, toxique,
 gel, arc, perforation, ricochet, vol de vie, tête chercheuse, explosion).
+
+## Mini-carte
+
+Une salle vide se confondait avec le fond : même gris, pas de bord. Chaque
+salle porte maintenant un **contour jaune**, et c'est lui qui la rend lisible
+quand il n'y a rien dedans.
+
+| État | Fond | Contour |
+|---|---|---|
+| salle courante | crème | jaune vif, épais, qui bat lentement |
+| vue, pas nettoyée | rouge sourd | jaune à 80 % |
+| nettoyée | gris chaud | jaune à 40 % |
+| devinée par une porte | presque noir | jaune à 20 % |
+
+Les cases gagnent 2 px, le panneau un cadre, et les étages en salles reçoivent
+un **trait de liaison** entre voisines connues, pour qu'on lise les couloirs
+sans entrer. Les pastilles boss / trésor / mini-boss sont cerclées de noir
+pour ressortir sur un fond clair.
 
 ## Roulade
 
