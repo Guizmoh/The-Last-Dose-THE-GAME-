@@ -39,6 +39,40 @@ donc une division régulière laissait des échardes du voisin, et un filtre
 pixel. La bonne méthode : **dilater le masque de 2 px pour recoller les
 morceaux proches, garder le plus gros bloc, puis revenir au masque d'origine**.
 
+### Quatre niveaux, deux étages chacun
+
+Le jeu raconte une descente, et la descente a maintenant des marches nommées.
+Huit étages, quatre mondes, et une phrase de passage entre chaque monde.
+
+| Étage | Monde | Habitants | Boss | Sortie |
+|---|---|---|---|---|
+| 1A | La Rue | toxicomane, policier | Le Fournisseur | — |
+| 1B | La Rue, la nuit | policier, chiens, toxicomane | Le Commandant | *Tu soulèves la plaque et tu plonges dans la bouche d'égout.* |
+| 2A | Les Égouts | larve, rampeur, cracheur | La Tisseuse | — |
+| 2B | Les Égouts profonds | + tentaculé | Suture | *Tes jambes lâchent. Le noir monte. Tu t'évanouis.* |
+| 3A | L'Hôpital | infirmière, combinaison étanche | **La Surveillante** | *Tu arraches la perfusion et tu fonces dehors. La rue a changé.* |
+| 3B | Le Couloir | infecté, mutant, rampeur, tentaculé | Le Dernier Souffle | *Le sol s'ouvre. Tu tombes, et tu tombes encore.* |
+| 4A | L'Overdose | araignée, chien, drone, expérimenté | Les Voix | — |
+| 4B | La Dernière Dose | abomination, mutant, tentaculé | La Dose | — |
+
+L'étage A pose son monde, l'étage B le pousse à bout. 3B est la chambre : le
+décor passe en négatif, le mobilier en dortoir, et ce sont des infectés et des
+mutants — la famille et les amis — qui viennent.
+
+**La Surveillante** est un boss neuf : chef de service, 300 PV, elle alterne
+gerbes de seringues et soins forcés.
+
+Le mobilier suit l'étage, plus une liste unique : `LEVELS[].themes` impose sa
+courte liste de thèmes, sinon on retombe sur l'ancien tirage. Des lits
+d'hôpital dans les égouts, c'était fini de l'univers.
+
+Une teinte **`egout`** a été ajoutée au nuancier : humide, verte, sans le rouge
+de `rot`.
+
+> À faire : les égouts réutilisent la géométrie de l'hôpital, seulement
+> reteintée. Un vrai jeu de tuiles d'égout, et le long couloir de 3B, demandent
+> du décor qui n'existe pas encore.
+
 ### Un univers par étage
 
 Les vagues mélangeaient les deux bestiaires : un spectre abstrait au milieu de
