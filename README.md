@@ -786,6 +786,20 @@ jeu, le joueur est arrêté net à l'entrée de la boîte du lit pivoté.
 
 ## Profondeur et occlusion
 
+Derrière un mur ou un grand meuble, **on ne te voit plus du tout**. Le fantôme
+à 30 % qui laissait deviner le corps à travers le décor a été retiré : il
+cassait l'illusion de la perspective.
+
+Ce qui décide, c'est la **hauteur de l'obstacle** (`playerCache()` renvoie
+`{top,h}`) :
+
+| Obstacle | Hauteur | Ce qu'on voit |
+|---|---|---|
+| caisse, table, lit | ≤ 84 px | la tête dépasse : la coupe remonte aux épaules |
+| mur, bande de mur, grand meuble | > 84 px | rien |
+
+
+
 Les obstacles du mode carte sont triés par profondeur et le mobilier ne bloque
 que par sa base : on passe donc derrière la partie haute d'une étagère. La
 bande de mur au-dessus de chaque salle repasse au premier plan.
