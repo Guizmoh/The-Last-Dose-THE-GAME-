@@ -16,6 +16,7 @@ un seul fichier.
 | Viser / tirer | flèches, ou maintenir la souris | stick droit |
 | Sprint | `Maj` | pousser le stick à fond |
 | Roulade (invincible) | `Espace` | double-tap à gauche |
+| Lancer une bombe | `E` | — |
 | Réglages | `Échap` ou l'engrenage | engrenage |
 | Couper le son | `M` | — |
 
@@ -51,6 +52,46 @@ morceaux proches, garder le plus gros bloc, puis revenir au masque d'origine**.
 
 Elles apparaissent aussi dans la liste d'ennemis de l'éditeur et dans le bac à
 sable (section *Nouveaux ennemis*).
+
+## Bombes
+
+On en ramasse sur les ennemis (une chance sur six), on en lance avec `E`.
+La bombe part en cloche, allume sa mèche, puis souffle :
+
+- dégâts dégressifs avec la distance, recul, et **ton profil élémentaire**
+  s'applique — une bombe gèle si tu portes du froid ;
+- les **balles ennemies du rayon sont balayées**, ce qui en fait aussi un
+  outil défensif ;
+- **si tu es encore dans le souffle, tu prends un cœur.** Un cercle
+  d'avertissement montre le rayon pendant toute la mèche.
+
+| Objet | Effet |
+|---|---|
+| Poudre noire | +2 bombes, souffle +60 % |
+| Mèche courte | mèche plus rapide, rayon +35 % |
+| Démineur | tes explosions ne te blessent plus, +1 bombe par salle |
+| Éclats | l'explosion projette une gerbe de projectiles |
+| Ceinture d'explosifs | un tir sur six part en bombe — elle te blesse aussi |
+
+L'arme **Mortier** lobe des bombes sans toucher à ton stock.
+
+Vérifié en jeu : l'ennemi passe de 51 à 37 pendant que tu restes intact à
+distance, rester collé coûte un cœur, le Démineur annule ce risque.
+
+## Armes à mécanique propre
+
+Cinq armes qui changent la façon de se placer plutôt que les chiffres :
+
+| Arme | Ce qu'elle fait | Mesuré |
+|---|---|---|
+| **Mortier** | lobe des bombes à mèche | — |
+| **Lance-dés** | chaque salve emprunte au hasard la forme de tir d'une autre arme possédée | salves de tailles différentes d'un tir à l'autre |
+| **Harpon** | plante un croc et ramène la cible à bout portant | cible ramenée de 300 à 223 px |
+| **Miroir** | les balles ennemies qui passent près de toi repartent vers leur camp | 12 balles effacées, 12 projectiles rendus |
+| **Klaxon** | ne fait presque pas mal : aspire la foule et la sonne | foule aspirée de 200 à 151 px |
+
+Le Lance-dés est la réponse structurelle à « une arme qui synergise avec
+toutes » : il rejoue littéralement le tir des autres.
 
 ## Transformations
 
@@ -166,6 +207,23 @@ pression de fond entre deux patterns.
 La console expose `window.__ld` : `kill()`, `tp(x,y)`, `pill()`, `rooms()`,
 `bullets()`, `tears()`, `parts()`, `setOpen()`.
 
+## Salves toujours évitables
+
+Aucune figure circulaire n'est fermée. Un couloir libre, large d'au moins un
+cran et demi de la salve, est laissé à chaque tir et tourne de 2,4 rad d'une
+salve à l'autre, pour qu'on ne puisse pas camper au même endroit. La brèche
+des murs s'élargit jusqu'à 146 px de plus quand l'écran se charge.
+
+Mesure sur les quatre figures et cinq densités :
+
+| Figure | Couloir le plus étroit |
+|---|---|
+| anneau | 0,72 rad |
+| anneau incurvé | 0,72 rad |
+| anneau suspendu | 0,77 rad |
+| rosace | 1,19 rad |
+| mur | brèche de 182 px |
+
 ## Performance
 
 Mesures refaites dans ce dépôt (conteneur sans GPU, donc pessimistes) :
@@ -181,6 +239,18 @@ faux, la mesure réelle tombait à 31 fps dès 1 900. D'où la **dégradation
 automatique** : au-delà de 900 projectiles le halo additif et les traînées sont
 coupés, au-delà de 1 400 chaque tir devient un carré plein. Sous 900, rien ne
 change.
+
+Deux autres optimisations :
+
+- `prof()` replie 191 synergies et toutes les armes, et était appelé une
+  dizaine de fois par image. Il est désormais **mis en cache pour la durée de
+  l'image** : 4 000 lectures coûtent 0,3 ms.
+- Un **contour d'encre** façon cel-shading a été essayé puis retiré. Au filtre
+  canvas : 22 fps. À l'ombre portée : le contour seul faisait tomber une scène
+  chargée de 60 à 24 fps, les ombres Canvas2D allouant une surface par dessin.
+  Il ne reste que la **vignette** et la **lumière chaude du joueur**, qui ne
+  coûtent rien (61 fps avec, 60 sans) et se règlent au curseur *Vignette et
+  lumière*.
 
 L'autre raison de la marge : **le sang est tamponné une seule fois** dans un
 canvas de décals persistant (`dctx`) puis jamais redessiné — on peut noyer le
@@ -236,6 +306,19 @@ le navigateur.
 | Voir la grille | bouton *Grille* (suit le pas d'aimantation) |
 | Dupliquer la salle | *Dupliquer* dans *Salle en cours* |
 | Renommer | champ texte en haut de *Salle en cours* |
+| Annuler / refaire | `Ctrl+Z` / `Ctrl+Maj+Z`, ou les boutons de la barre fixe |
+| Peindre une traînée | garder le clic enfoncé et glisser |
+| Semer au hasard | *Semer ×6* ou *×14* |
+| Border la salle | *Border la salle* pose une rangée en haut et en bas |
+| Retourner la salle | *Miroir horizontal* (props, ennemis, zones et portes) |
+| Dupliquer un prop | `Ctrl+D` avec la souris dessus |
+| Effacer un prop | `Suppr` avec la souris dessus |
+| Déplacer au pixel | flèches (`Maj` : quatre crans) |
+| Grille / hitbox / test | `G` / `H` / `T` |
+
+La section *Raccourcis* du panneau liste tout cela dans l'éditeur. Chaque
+geste qui modifie la salle est photographié : la pile d'annulation garde
+quarante pas.
 
 *Enregistrer* ajoute la salle à la bibliothèque (gardée dans le navigateur).
 *Exporter* met tout le JSON dans la zone de texte et dans le presse-papier ;
