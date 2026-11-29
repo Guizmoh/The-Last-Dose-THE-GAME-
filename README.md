@@ -212,11 +212,27 @@ de la grille attendue (12 × 8 ou 8 × 12 cadres) et on **glisse chaque coupure
 vers le creux le plus proche** de la projection — la méthode des planches de
 boss. Chaque cadre est calé **par le bas**, donc les pieds restent au sol.
 
+Trois planches ne suivaient pas cette convention et sortaient incomplètes :
+deux sont faites d'**une animation par ligne** (4 images, 6 lignes, pas de
+bloc), et une a des colonnes si espacées que le rapport largeur/hauteur
+mentait sur sa grille. On compte donc les bandes pleines dans l'image plutôt
+que de déduire la grille des dimensions, en ignorant les bandes d'un ou deux
+pixels. S'il manque encore une image dans une boucle de quatre, on la bouche
+avec la précédente plutôt que de perdre l'animation. **320 cadres, les vingt
+complètes.**
+
 On garde quatre animations par créature — marche de face, marche de côté,
 attaque de côté, mort de côté. Le jeu retourne déjà les sprites vers le
 joueur, donc la vue de côté sert les deux sens. **305 cadres, 536 ko**,
 échelle 3 : un cadre de 84 px fait 56 px monde, la taille d'un ennemi, avec
 une fois et demie de réserve de finesse.
+
+**Taille.** Un humanoïde doit au moins égaler le héros. Mesuré sur les pixels
+de l'atlas, ils arrivaient à 35 px de haut contre 60 pour lui — des enfants.
+Chaque créature porte donc son facteur de dessin, calculé pour viser une
+hauteur voulue : 68 à 72 px pour les humanoïdes, 88 pour le colosse, 46 pour
+le nourrisson, 54 pour les quadrupèdes. Le facteur est un nombre dans
+l'atlas, pas une planche plus lourde.
 
 Une **seule voie de dessin** pour les vingt : l'animation vient de l'état de
 la créature, pas d'une table par créature. Aucune n'a de code à elle — elles
