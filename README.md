@@ -483,6 +483,23 @@ La section *Raccourcis* du panneau liste tout cela dans l'éditeur. Chaque
 geste qui modifie la salle est photographié : la pile d'annulation garde
 quarante pas.
 
+### Assembler un étage à partir de plusieurs morceaux d'image
+
+On coche les décors importés qui forment la carte, on dit combien de colonnes,
+et **chaque morceau devient une salle** : son décor, ses murs détectés, et ses
+portes ouvertes **vers ses voisines seulement**. Le plan de l'étage est rempli
+dans la foulée — départ en haut à gauche, boss en bas à droite — et chaque case
+retient *sa* salle, pas une au hasard : l'étage se rejoue à l'identique.
+
+Pourquoi une salle par morceau plutôt qu'une seule grande image : le décor
+d'une salle est redessiné dans un tampon de 480×320. Une carte de six tuiles
+écrasée là-dedans serait illisible ; découpée en six salles, chaque tuile garde
+sa taille d'origine à l'écran.
+
+Mesuré sur les six tuiles d'hôpital (`assets/hopital-A-1..6.png`) :
+**6 salles en 3 × 2, 346 murs détectés, 292 ms**, portes correctes sur les six
+(la salle du coin n'ouvre que vers ses deux voisines).
+
 ### Pièces, portes et murs automatiques
 
 Trois outils, un seul résultat : des rectangles dans `walls`, que le jeu
