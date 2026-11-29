@@ -69,9 +69,14 @@ d'hôpital dans les égouts, c'était fini de l'univers.
 Une teinte **`egout`** a été ajoutée au nuancier : humide, verte, sans le rouge
 de `rot`.
 
-> À faire : les égouts réutilisent la géométrie de l'hôpital, seulement
-> reteintée. Un vrai jeu de tuiles d'égout, et le long couloir de 3B, demandent
-> du décor qui n'existe pas encore.
+Les **égouts** ont enfin leur propre décor : deux salles de souterrain
+(`assets/egout-1.png`, `egout-2.png`) — murs de pierre, grosse conduite de
+cuivre et son volant, eau verte, ponton de bois. 2A et 2B tournent dessus,
+avec leurs murs livrés comme ceux des grandes cartes : 58 et 47 rectangles,
+50 obstacles mesurés en salle. Ils ne réutilisent plus la géométrie de
+l'hôpital reteintée.
+
+> À faire : le long couloir de 3B demande encore du décor qui n'existe pas.
 
 ### Un univers par étage
 
