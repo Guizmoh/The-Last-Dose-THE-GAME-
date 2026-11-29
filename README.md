@@ -622,6 +622,53 @@ sol, aucune flaque.
 Deux curseurs permettent de doser : *densité des effets d'arme* et *lueur des
 projectiles*.
 
+## Un boss qui ne rend jamais la main
+
+La boucle de boss enchaîne les phases d'une liste : chaque phase a sa branche,
+et c'est la branche qui rappelle `done()` pour revenir en position d'attente.
+Deux boss citaient des phases **qui n'existaient pas** :
+
+| boss | phases fantômes | effet |
+|---|---|---|
+| LE VIEUX (sous-boss 1A) | `burst`, `cross` | figé à la 5ᵉ phase |
+| LA SURVEILLANTE (3A) | `cross`, `heal` | figée à la 4ᵉ phase |
+
+Aucune branche, donc aucun `done()`, donc le boss restait planté là jusqu'à
+la fin du monde — sans tirer, sans bouger. Les trois phases existent
+maintenant pour de bon :
+
+- **burst** — les deux pistolets du Vieux en rafale alternée, un canon puis
+  l'autre, décalés de 12 px comme ses impacts de bouche.
+- **cross** — tir croisé : chaque canon vise de l'autre côté, les deux gerbes
+  se coupent devant lui. Le couloir sûr est dans son axe, tout près.
+- **heal** — la Surveillante se recoud et remet ses collègues sur pied. Elle
+  ne tire pas pendant ce temps : c'est la fenêtre pour la punir.
+
+Et un filet : `BOSSMODES` liste les phases qui ont une branche. Une phase
+inconnue retombe sur l'éventail au lieu de geler le combat. Les quinze boss
+sont vérifiés par un test.
+
+## Les Égouts A
+
+Six tuiles, comme l'Hôpital A et la Maison A. Une différence : ces tuiles-là
+portent de larges plages noires — le hors-carte — en haut pour la rangée du
+haut, en bas pour celle du bas. Un recadrage centré aurait rendu la moitié de
+certaines salles injouable, alors la fenêtre 3:2 **glisse vers le décor** :
+y=340 pour les trois du haut, y=0 pour celles du bas, 67 à 75 % de décor
+retenu au lieu du cadrage aveugle.
+
+Les murs sont détectés hors ligne comme pour les autres cartes, et l'eau
+reste franchissable : on patauge, c'est un égout. 2A tourne donc sur ses six
+salles ; les deux salles livrées avant elles restent pour 2B.
+
+## La rue, et seulement la rue
+
+1A et 1B ne sortent plus que ce qu'on croise vraiment dehors : **dealers**
+(came, toxico), **flics** (policier2, flic, soldat, et le Vieux en sous-boss)
+et **chiens** (chienlab). Les rôdeuses, les furies et les pyros sont rendues
+aux égouts — elles cassaient l'univers du premier niveau aussi sûrement
+qu'une infirmière sur un trottoir.
+
 ## La taille du héros
 
 Il est peint en 24×30, soit 48×60 px monde. À côté des décors importés — dont
