@@ -121,6 +121,41 @@ ensemble.
 Elles apparaissent aussi dans la liste d'ennemis de l'éditeur et dans le bac à
 sable (section *Nouveaux ennemis*).
 
+## Le pistolet et la bombe lancée
+
+Découpés de `assets/planche-armes.webp` (6 × 3). Toute une ligne partage son
+cadre, sinon le pistolet sauterait pendant que l'éclair de bouche apparaît.
+L'atlas est stocké à l'**échelle 4** : à l'écran chaque cadre fait le quart de
+sa largeur en unités monde, donc deux pixels de planche pour un pixel d'écran.
+84 ko pour 18 cadres.
+
+**Le pistolet** se dessine dans la main, tourné vers la visée, retourné quand
+on vise à gauche — sinon il se dessinerait la crosse en l'air. Les six images
+ne sont pas tirées au hasard : `P.gun` compte le temps depuis le dernier tir
+et chaque image a sa fenêtre.
+
+| Temps depuis le tir | Image |
+|---|---|
+| < 0,035 s | l'amorce |
+| < 0,13 s | l'éclair de bouche |
+| < 0,22 s | le recul |
+| < 0,38 s | la fumée |
+| < 0,75 s | le canon qui fume encore |
+| au-delà | au repos |
+
+Le recul repousse l'arme de 5 px vers l'arrière pendant 14 centièmes. Réglage
+*Pistolet dans la main* pour la cacher. Pendant une roulade elle est rangée.
+
+**La bombe** suivait déjà une parabole, mais on ne voyait qu'un sachet de
+poudre. Elle porte maintenant le bidon de la planche, et surtout : l'angle du
+dessin est la **tangente de l'arc**, pas la direction du lancer. On la voit
+donc monter le nez en l'air puis piquer. Une ombre au sol dit où elle va
+retomber. À l'arrivée, mèche allumée qui clignote ; à l'explosion, la boule de
+feu puis la fumée qui monte.
+
+La troisième ligne de la planche — l'éclair turquoise — est dans l'atlas
+(`e0..e5`) et attend une arme électrique.
+
 ## Bombes
 
 On en ramasse sur les ennemis (une chance sur six), on en lance avec `E`.
