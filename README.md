@@ -247,6 +247,12 @@ jamais à l'image. Elles la posent maintenant au corps à corps, avec leur
 propre repos d'une seconde. Vérifié : les neuf créatures testées jouent leur
 attaque.
 
+Les créatures de l'ancien atlas reviennent **en variantes à côté des
+nouvelles** : chaque étage mélange ses nouveaux habitants et ceux d'avant qui
+appartiennent au même monde. Une collision a été corrigée au passage — le
+nouveau `medecin` écrasait l'ancien en silence dans la table des ennemis ; il
+s'appelle maintenant `toubib`, et les deux existent.
+
 | Étage | Habitants |
 |---|---|
 | 1A · La Rue | camé, policier |
