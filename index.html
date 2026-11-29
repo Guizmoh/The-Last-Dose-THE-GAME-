@@ -1425,7 +1425,7 @@ function graded(art,grade){
   return GRC[k]=c;
 }
 const FOOT={bed:[.1,.08,.9,.95],front:[.14,.62,.86,1],iv:[.3,.8,.7,1],plant:[.2,.7,.8,1]};
-const PKEYS=['bed1','bed2','bed3','bed4','bed5','bed6','chair1','chair2','chair3','iv1','iv2','tank1','tank2','desk1','desk2','desk3','cart1','cart2','cart3','plant','plant'];
+const PKEYS=['bed1','bed2','bed3','bed4','bed5','bed6','chair1','chair2','chair3','iv1','iv2','tank1','tank2','desk1','desk2','desk3','cart1','cart2','cart3','monitor','chair1'];
 /* ---------- ROTATION DES PROPS ----------
    Une cle peut porter un suffixe |1 |2 |3 : le nombre de quarts de tour.
    |1 tourne d'un quart a gauche, |2 retourne, |3 tourne a droite.
@@ -1477,8 +1477,8 @@ function makeProp(k,x,by,sc){
   else if(ms&&!MSBLOCK.has(base))o.deco=1;      // tapis, tableaux, appliques
   return o;
 }
-const THEMES={dortoir:['bed1','bed2','bed3','bed4','bed5','bed6','iv1','iv2','chair1'],bureau:['desk1','desk2','desk3','chair1','chair2','chair3','monitor','plant'],
- soins:['cart1','cart2','cart3','iv1','iv2','tank1','tank2'],reserve:['tank1','tank2','cart1','cart2','plant','plant'],vide:[]};
+const THEMES={dortoir:['bed1','bed2','bed3','bed4','bed5','bed6','iv1','iv2','chair1'],bureau:['desk1','desk2','desk3','chair1','chair2','chair3','monitor'],
+ soins:['cart1','cart2','cart3','iv1','iv2','tank1','tank2'],reserve:['tank1','tank2','cart1','cart2','monitor','chair1'],vide:[]};
 const THEMEW=['dortoir','dortoir','dortoir','bureau','bureau','soins','soins','reserve','reserve'];
 /* Le mobilier aussi doit rester dans l'univers de l'etage : des lits
    d'hopital dans les egouts cassaient tout. Un etage peut imposer sa
@@ -1495,12 +1495,12 @@ function tplInfirm(v){const o=[];for(const x of[92,166,240,314,646,720,794,868])
   for(const x of[129,203,277,683,757,831])o.push([v.cart,x,TY+56]);
   o.push([v.desk,120,BY-60],[v.desk,184,BY-60],[v.chair,120,BY-8],[v.chair,184,BY-8]);
   o.push([v.desk,776,BY-60],[v.desk,840,BY-60],[v.chair,776,BY-8],[v.chair,840,BY-8]);
-  o.push(['plant',300,BY-4],['plant',660,BY-4]);return o;}
+  return o;}
 function tplOffice(v){const o=[];
   for(const[bx,by]of[[170,250],[170,400],[730,250],[730,400]]){o.push([v.desk,bx-32,by],[v.desk,bx+32,by],[v.chair,bx-32,by+44],[v.chair,bx+32,by+44]);}
   for(const x of[90,150,810,870])o.push(['monitor',x,TY+64]);
-  for(const x of[330,630])o.push(['plant',x,TOPB('plant')]);
-  o.push(['plant',80,BY-4],['plant',880,BY-4]);return o;}
+  
+  return o;}
 function tplStore(v){const o=[];
   for(let x=64;x<=380;x+=32)o.push([x%64?v.tank:v.tank2,x,TY+58]);
   for(let x=580;x<=896;x+=32)o.push([x%64?v.tank2:v.tank,x,TY+58]);
@@ -1509,15 +1509,15 @@ function tplStore(v){const o=[];
 function tplCare(v){const o=[];
   for(const cx of[250,710]){o.push([v.bed,cx,420],[v.iv,cx-46,370],[v.cart,cx+66,330],[v.tank,cx-46,430]);}
   for(const x of[90,160,800,870])o.push(['monitor',x,TY+64]);
-  for(const x of[110,850])o.push(['plant',x,BY-4]);
+  
   for(const x of[330,630])o.push([v.chair,x,BY-6]);return o;}
 function tplWait(v){const o=[];
   for(let x=72;x<=360;x+=30)o.push([v.chair,x,TY+50]);for(let x=600;x<=888;x+=30)o.push([v.chair,x,TY+50]);
   for(let x=120;x<=330;x+=30)o.push([v.chair,x,BY-6]);
   o.push([v.desk,700,BY-62],[v.desk,762,BY-62],[v.desk,824,BY-62],['monitor',762,BY-112],[v.chair,762,BY-6]);
-  o.push(['plant',380,TOPB('plant')],['plant',580,TOPB('plant')]);return o;}
-function tplCalm(v){return[['plant',84,TOPB('plant')],['plant',876,TOPB('plant')],['plant',84,BY-4],['plant',876,BY-4],[v.chair,150,TY+50],[v.chair,180,TY+50],[v.chair,780,TY+50],[v.chair,810,TY+50]];}
-function tplBoss(v){return[['plant',84,TOPB('plant')],['plant',876,TOPB('plant')],[v.tank,70,BY-4],[v.tank2,100,BY-4],[v.tank,890,BY-4],[v.tank2,860,BY-4]];}
+  return o;}
+function tplCalm(v){return[[v.chair,150,TY+50],[v.chair,180,TY+50],[v.chair,780,TY+50],[v.chair,810,TY+50]];}
+function tplBoss(v){return[[v.tank,70,BY-4],[v.tank2,100,BY-4],[v.tank,890,BY-4],[v.tank2,860,BY-4]];}
 // piliers : du couvert partout, le combat devient un jeu d'angles
 function tplPillars(v){const o=[];
   for(const y of[TY+96,TY+208,TY+320,BY-40])for(const x of[150,270,390,570,690,810])o.push([x%240?v.tank:v.tank2,x,y]);
@@ -1526,7 +1526,7 @@ function tplPillars(v){const o=[];
 function tplCells(v){const o=[];
   for(const x of[100,230,360,600,730,860]){o.push([v.bed,x,TY+118]);o.push([v.desk,x+62,TY+104]);
     o.push([v.bed,x,BY-10]);o.push([v.desk,x+62,BY-24]);}
-  for(const x of[480])o.push(['plant',x,TOPB('plant')],['plant',x,BY-4]);
+  
   return o;}
 // morgue : colonnes de chariots, couloirs etroits
 function tplMorgue(v){const o=[];
@@ -1537,7 +1537,7 @@ function tplMorgue(v){const o=[];
 function tplArena(v){const o=[];
   o.push([v.desk,448,330],[v.desk,512,330],[v.desk,448,382],[v.desk,512,382]);
   o.push([v.iv,406,356],[v.iv,554,356]);
-  for(const[x,y]of[[110,TY+70],[850,TY+70],[110,BY-6],[850,BY-6]])o.push(['plant',x,y]);
+  for(const[x,y]of[[110,TY+70],[850,TY+70],[110,BY-6],[850,BY-6]])
   return o;}
 // couloirs : deux murs de materiel qui decoupent la salle en trois voies
 function tplLanes(v){const o=[];
@@ -1548,12 +1548,13 @@ function tplLanes(v){const o=[];
 function tplChapel(v){const o=[];
   for(let y=TY+150;y<=BY-60;y+=58)for(const x of[300,340,380,580,620,660])o.push([v.chair,x,y]);
   o.push([v.desk,448,TY+96],[v.desk,512,TY+96],['monitor',480,TY+60]);
-  o.push(['plant',120,BY-4],['plant',840,BY-4]);
+  
   return o;}
 /* Plans de rue. Salle : x 48->912, y 170->476. Trottoir haut 170-215,
    chaussee 215-430, trottoir bas 430-476. On laisse libres le couloir
    vertical x 420-540 et le couloir horizontal y 263-383 (les portes).   */
 function tplRueParked(v){const o=[];
+  o.push(['plant',120,214]);   // la devanture : la seule plante hors de la maison
   // une voiture en haut, une en bas, hors des couloirs de porte,
   // avec du passage de chaque cote (43 px au nord, 51 px au sud)
   o.push([v.car+'|h',230,280]);
@@ -1583,6 +1584,8 @@ function tplRueVide(v){const o=[];
   o.push(['hydrant',118,214],['bench',300,214],['bin',668,214],['planter',868,214]);
   o.push(['planter',130,474],['bench',310,474],['trashcan',660,474],['bush_b',866,474]);
   o.push(['manhole',480,252],['grate',200,300],['pebbles',760,380],['tire',620,370]);
+  // la seule plante du jeu hors de la maison : une devanture sur le trottoir
+  o.push(['plant',760,214]);
   return o;}
 function tplRueBarricade(v){const o=[];
   o.push(['fence_work',160,300],['fence_work',228,300]);
