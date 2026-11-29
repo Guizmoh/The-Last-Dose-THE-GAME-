@@ -310,6 +310,31 @@ s'appelle maintenant `toubib`, et les deux existent.
 Humanoïdes au début, monstrueux vers la fin, et le personnel soignant à
 l'hôpital.
 
+## Le Vieux, sous-boss de la rue
+
+Découpé de `assets/planche-commandant.webp`. Cette planche n'a **pas de pas
+régulier** : ses sprites sont groupés par animation avec des écarts inégaux,
+donc ni la grille par dimensions ni les bandes pleines ne donnaient le bon
+découpage. On repère les **groupes** séparés par du vide, on mesure la
+largeur d'un sprite seul (le plus petit groupe), et on divise chaque groupe
+par ce pas. Sept groupes, vingt-deux sprites par ligne — ça tombe juste.
+
+Il rejoint l'atlas des créatures sous la clé `cmdt` : mêmes noms
+d'animation, donc **aucun code à lui**. 120 PV, tourelle en éventail,
+visé 86 px de haut.
+
+### Les impacts au bout des canons
+
+Première ligne de `assets/planche-impacts.webp`, images **1, 4, 5 et 6** : on
+saute les deux plus grosses pour garder un éclair rapide plutôt qu'une
+explosion. 4,4 ko pour les quatre.
+
+Il a **deux pistolets**, donc deux impacts par tir, écartés de part et
+d'autre de la visée et tournés avec elle. L'effet vient **par-dessus**
+l'éclair déjà dessiné sur ses images de tir — c'est volontaire, pour voir ce
+que ça donne ; les images de tir sans leur éclair sont à un changement de
+ligne si c'est trop.
+
 ## Tic, le rampant
 
 Découpé de `assets/planche-rampant.webp` (4 × 6). La créature part accroupie
