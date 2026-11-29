@@ -198,6 +198,45 @@ Un lit de famille dans les égouts casserait l'univers aussi sûrement qu'un
 toxicomane dans l'hôpital. Vérifié : `maison` n'apparaît que dans les thèmes
 de 3B, et même un plan mal assigné ne pourrait rien en sortir ailleurs.
 
+## Les vingt créatures des planches
+
+Découpées de vingt planches (`assets/planche-creature-*.webp`) bâties en
+**blocs de 4 × 4 cadres** : dans un bloc, les lignes sont les orientations
+(face, dos, côté gauche, côté droit) et les colonnes les images de
+l'animation. Les blocs se lisent de gauche à droite puis de haut en bas —
+repos, marche, attaque, … et la chute en dernier.
+
+La grille n'est pas devinable à partir des dimensions seules : certaines
+planches espacent les sprites, donc les cellules ne sont pas carrées. On part
+de la grille attendue (12 × 8 ou 8 × 12 cadres) et on **glisse chaque coupure
+vers le creux le plus proche** de la projection — la méthode des planches de
+boss. Chaque cadre est calé **par le bas**, donc les pieds restent au sol.
+
+On garde quatre animations par créature — marche de face, marche de côté,
+attaque de côté, mort de côté. Le jeu retourne déjà les sprites vers le
+joueur, donc la vue de côté sert les deux sens. **305 cadres, 536 ko**,
+échelle 3 : un cadre de 84 px fait 56 px monde, la taille d'un ennemi, avec
+une fois et demie de réserve de finesse.
+
+Une **seule voie de dessin** pour les vingt : l'animation vient de l'état de
+la créature, pas d'une table par créature. Aucune n'a de code à elle — elles
+réutilisent les comportements existants (`chase`, `lunge`, `turret`, `spit`,
+`float`, `elite`).
+
+| Étage | Habitants |
+|---|---|
+| 1A · La Rue | camé, policier |
+| 1B · La Rue la nuit | policier, camé, rôdeuse, soldat, furie |
+| 2A · Les Égouts | rôdeur, nourrisson, patient |
+| 2B · Les Égouts profonds | nourrisson, patient, rôdeur, charognard |
+| 3A · L'Hôpital | infirmière rousse, infirmière brune, médecin, vigile, drone médical |
+| 3B · Le Couloir | grand infecté, griffu, colosse |
+| 4A · L'Overdose | cristal, charognard, griffu, drone |
+| 4B · La Dernière Dose | brasier, colosse, commando, grand infecté |
+
+Humanoïdes au début, monstrueux vers la fin, et le personnel soignant à
+l'hôpital.
+
 ## Tic, le rampant
 
 Découpé de `assets/planche-rampant.webp` (4 × 6). La créature part accroupie
