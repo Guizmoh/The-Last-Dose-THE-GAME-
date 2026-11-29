@@ -184,8 +184,19 @@ apparaissent dans l'éditeur sous *Meubles de maison*, et la recherche les
 trouve.
 
 Trois plans de pièce les emploient — `tplChambre`, `tplSalon`, `tplCuisine` —
-et l'étage **3B, Le Couloir** les prend : c'est sa chambre, il lui fallait ses
-meubles, pas du mobilier d'hôpital.
+et **seul** l'étage 3B, Le Couloir, les prend : c'est sa chambre, il lui
+fallait ses meubles, pas du mobilier d'hôpital.
+
+La règle tient en une ligne, dans `genProps`, et elle est là plutôt que
+répartie dans les plans :
+
+```js
+if(MSA.r[rotK(k)[0]] && th!=='maison') continue;
+```
+
+Un lit de famille dans les égouts casserait l'univers aussi sûrement qu'un
+toxicomane dans l'hôpital. Vérifié : `maison` n'apparaît que dans les thèmes
+de 3B, et même un plan mal assigné ne pourrait rien en sortir ailleurs.
 
 ## Tic, le rampant
 
@@ -591,6 +602,10 @@ Pourquoi une salle par morceau plutôt qu'une seule grande image : le décor
 d'une salle est redessiné dans un tampon de 480×320. Une carte de six tuiles
 écrasée là-dedans serait illisible ; découpée en six salles, chaque tuile garde
 sa taille d'origine à l'écran.
+
+La **maison** est assemblée de la même façon : `assets/maison-A-1..6.png`,
+3 × 2 tuiles de 1024², 3072 × 2048 en tout, sans couture — porche d'entrée en
+bas, escalier central, cuisine, deux salles de bain, chambres et séjour.
 
 Mesuré sur les six tuiles d'hôpital (`assets/hopital-A-1..6.png`) :
 **6 salles en 3 × 2, 346 murs détectés, 292 ms**, portes correctes sur les six
