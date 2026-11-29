@@ -310,7 +310,7 @@ s'appelle maintenant `toubib`, et les deux existent.
 Humanoïdes au début, monstrueux vers la fin, et le personnel soignant à
 l'hôpital.
 
-## Le Vieux, sous-boss de la rue
+## Le Vieux, mini-boss de l'étage 1A
 
 Découpé de `assets/planche-commandant.webp`. Cette planche n'a **pas de pas
 régulier** : ses sprites sont groupés par animation avec des écarts inégaux,
@@ -320,8 +320,15 @@ largeur d'un sprite seul (le plus petit groupe), et on divise chaque groupe
 par ce pas. Sept groupes, vingt-deux sprites par ligne — ça tombe juste.
 
 Il rejoint l'atlas des créatures sous la clé `cmdt` : mêmes noms
-d'animation, donc **aucun code à lui**. 120 PV, tourelle en éventail,
-visé 86 px de haut.
+d'animation, donc **aucun code à lui**.
+
+Il tient **deux rôles**. En créature ordinaire (`GEN.cmdt`, 120 PV, tourelle
+en éventail) il peut sortir dans une vague. En **mini-boss de 1A**
+(`BOSSDEF.vieux`, 260 PV, dix attaques en séquence, phrase de rage) il occupe
+la salle 3 de la rue. Un boss pouvait déjà venir de deux atlas ; il en
+accepte maintenant un troisième, celui des créatures, avec le même choix de
+pose — l'état du boss remplaçant celui de la créature. Mesuré en jeu :
+39 × 82 px monde, et ses deux impacts partent bien pendant ses attaques.
 
 **Netteté.** Première version : ses cadres étaient rangés comme ceux des
 autres créatures et dessinés **2,8 fois plus grand** — illisible. Ils sont
