@@ -239,6 +239,14 @@ la créature, pas d'une table par créature. Aucune n'a de code à elle — elle
 réutilisent les comportements existants (`chase`, `lunge`, `turret`, `spit`,
 `float`, `elite`).
 
+**L'attaque se déclenche sur `atkT`.** Les comportements de tir la posent au
+moment du tir — il a fallu la brancher dans les trois endroits où l'on tire
+(`turret`, `spit`, `float`), pas seulement le premier. Celles qui foncent
+n'avaient rien du tout : elles te touchaient bel et bien mais ne frappaient
+jamais à l'image. Elles la posent maintenant au corps à corps, avec leur
+propre repos d'une seconde. Vérifié : les neuf créatures testées jouent leur
+attaque.
+
 | Étage | Habitants |
 |---|---|
 | 1A · La Rue | camé, policier |
