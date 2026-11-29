@@ -181,8 +181,10 @@ Deux garde-fous :
 
 - tout mur qui barrerait une des **quatre portes** de la salle est retiré au
   chargement — une cloison en travers d'une porte enfermerait le joueur ;
-- une salle qui a une carte **ne reçoit plus de meubles générés** : la tuile
-  porte déjà les siens, les empiler n'aurait aucun sens.
+- **aucun décor posé ne tombe dans un mur** : un pot de fleurs planté dans une
+  fenêtre, ça se voit. Tout décor dont l'empreinte au sol touche un mur de la
+  tuile est retiré avant que les murs ne soient ajoutés. Les meubles qui
+  tiennent sur le sol libre, eux, restent.
 
 **Les teintes de couleur par étage ont été retirées.** Sépia, pourriture,
 égout, négatif, overdose : les huit étages jouent maintenant sur leur décor
@@ -685,6 +687,30 @@ le navigateur.
 La section *Raccourcis* du panneau liste tout cela dans l'éditeur. Chaque
 geste qui modifie la salle est photographié : la pile d'annulation garde
 quarante pas.
+
+### La pile d'étages, en fausse 3D
+
+L'éditeur ne connaissait qu'**un seul** plan. Il en garde maintenant une pile,
+et `ED.floor` n'est qu'un raccourci vers celui qu'on regarde : tout le reste
+du jeu, qui lit `ED.floor.cells`, continue de marcher sans rien savoir du
+changement.
+
+Chaque étage est un **plateau en losange**, empilé sur le précédent
+(projection isométrique : `x-y` donne l'horizontale, `x+y` la verticale, et la
+hauteur de l'étage décale le tout vers le haut). On voit d'un coup quelle
+salle est où, à quel étage, et de quel type — l'étage qu'on modifie est en
+clair, les autres en retrait, chacun avec son nom et son compte de salles.
+
+| Geste | Effet |
+|---|---|
+| clic | poser ou enlever une salle sur l'étage en clair |
+| clic droit | changer son type |
+| **double-clic** | **ouvrir cette salle dans l'éditeur** |
+| ◀ Étage / Étage ▶ | changer d'étage |
+| + / − | ajouter ou supprimer un étage (il en reste toujours un) |
+
+Le plan à plat reste dessous pour le travail au pixel. Les deux écrivent dans
+le même étage.
 
 ### Assembler un étage à partir de plusieurs morceaux d'image
 

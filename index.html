@@ -1655,9 +1655,16 @@ function genProps(){
      porte deja ses meubles, on n'en rajoute pas par-dessus : les plans de
      piece ne servent qu'aux salles sans carte. */
   {const A=ROOMS[(cur&&cur.artI!==undefined)?cur.artI:-1];
-   if(A&&A.carte)props=props.filter(p=>p.obst);
-   if(A&&A.murs)for(const m of A.murs)
-     props.push({obst:1,x:0,y:0,col:{x0:m[0],y0:m[1],x1:m[0]+m[2],y1:m[1]+m[3]}});}
+   if(A&&A.murs){
+     /* Un pot de fleurs plante dans une fenetre, ça se voit. On enleve donc
+        tout decor pose dont l'empreinte au sol touche un mur de la tuile —
+        les murs, eux, sont ajoutes juste apres. */
+     const dansMur=p=>{const c=p.col;
+       for(const m of A.murs)if(c.x0<m[0]+m[2]&&c.x1>m[0]&&c.y0<m[1]+m[3]&&c.y1>m[1])return true;
+       return false;};
+     props=props.filter(p=>p.obst||!dansMur(p));
+     for(const m of A.murs)
+       props.push({obst:1,x:0,y:0,col:{x0:m[0],y0:m[1],x1:m[0]+m[2],y1:m[1]+m[3]}});}}
   if(LEVELS[levelOf(roomNum)].grade==='white')props=props.filter(()=>Math.random()<.35);
 }
 function setupRoom(n){
@@ -5234,7 +5241,7 @@ const ED={on:false,tab:'salle',selP:'car_white',selE:'m1',kind:'prop',zone:'wall
           drag:null,dragEdge:null,cur:null,rooms:[],floor:null,idx:-1,
           open:{poser:1,salle:1},q:'',qt:0,grid:false,rotQ:0,mx:0,my:0,
           sous:'piece',pas:16,sens:1,percer:1,epais:18,porte:64,dernier:null,
-          cartC:3,cartDet:1};
+          cartC:3,cartDet:1,etages:null,etg:0};
 const EDTYPES=['fight','start','boss','treasure','shop','challenge','mini'];
 const EDTCOL={fight:'#a8564a',start:'#7fae6a',boss:'#ff2a3a',treasure:'#f2c94c',
               shop:'#ff8a9a',challenge:'#b44cff',mini:'#ff8a2a'};
@@ -5266,14 +5273,33 @@ const EDFR=[['car','voiture auto'],['van','camionnette fourgon'],['ambulance','a
  ['stretch','brancard civiere'],['utilpole','poteau electrique'],['busstop','arret de bus abribus'],
  ['nopark','stationnement interdit'],['lowwall','muret']];
 const edFR=k=>{let o=(''+k).toLowerCase();for(const[a,b]of EDFR)if(o.includes(a))o+=' '+b;return o;};
+/* ---------- LA PILE D'ETAGES ----------
+   L'editeur ne connaissait qu'un seul plan. Il en garde maintenant une pile,
+   et ED.floor n'est qu'un raccourci vers celui qu'on regarde : tout le reste
+   du jeu, qui lit ED.floor.cells, continue de marcher sans rien savoir. */
+function edEtage(){
+  if(!ED.etages||!ED.etages.length)
+    ED.etages=[ED.floor&&ED.floor.cells?ED.floor:{nom:'Étage 1',cells:{'0,0':'start'},salles:{}}];
+  ED.etg=Math.max(0,Math.min(ED.etages.length-1,ED.etg|0));
+  const e=ED.etages[ED.etg];
+  e.cells=e.cells||{};e.salles=e.salles||{};
+  ED.floor=e;
+  return e;
+}
+function edEtageAjoute(){edEtage();
+  ED.etages.push({nom:'Étage '+(ED.etages.length+1),cells:{'0,0':'start'},salles:{}});
+  ED.etg=ED.etages.length-1;edEtage();edStore();}
+function edEtageSuppr(){edEtage();
+  if(ED.etages.length<=1)return false;
+  ED.etages.splice(ED.etg,1);ED.etg=Math.max(0,ED.etg-1);edEtage();edStore();return true;}
 function edLoad(){try{const d=JSON.parse(localStorage.getItem('larmes-ed')||'{}');
-  ED.rooms=d.rooms||[];ED.floor=d.floor||null;
+  ED.rooms=d.rooms||[];ED.floor=d.floor||null;ED.etages=d.etages||null;ED.etg=d.etg|0;
   if(d.open)ED.open=d.open;if(d.snap!==undefined)ED.snap=d.snap;if(d.grid!==undefined)ED.grid=d.grid;
   if(d.rotQ!==undefined)ED.rotQ=d.rotQ;
   if(d.poseSc!==undefined)ED.poseSc=d.poseSc;
   }catch(e){ED.rooms=[];}}
 function edStore(){try{localStorage.setItem('larmes-ed',JSON.stringify(
-  {rooms:ED.rooms,floor:ED.floor,open:ED.open,snap:ED.snap,grid:ED.grid,rotQ:ED.rotQ,poseSc:ED.poseSc}));}catch(e){}}
+  {rooms:ED.rooms,floor:ED.floor,etages:ED.etages,etg:ED.etg,open:ED.open,snap:ED.snap,grid:ED.grid,rotQ:ED.rotQ,poseSc:ED.poseSc}));}catch(e){}}
 function edBounds(r){r=r||ED.cur;return r.bounds||ROOMS[r.art].R;}
 function edEnemyList(){
   const a=Object.keys(GEN).concat(['toxi','dog','police','nurse','dealer','double','fly','gaper','spitter','charger','miniboss','boss']);
@@ -5514,7 +5540,21 @@ function edUI(){
   /* ---- onglet Étage ---- */
   if(ED.tab==='etage'){
     const b=el('div','secb',pad);
-    H(b,'Plan de l’étage');
+    const E=edEtage();
+    H(b,'Les étages, les uns au-dessus des autres');
+    P1(b,'Clic : poser ou enlever une salle sur l\u2019étage en clair. Clic droit : changer son type. Double-clic : ouvrir la salle dans l\u2019éditeur.','tip');
+    {const g=R2(b);
+     B(g,'◀ Étage',()=>{ED.etg--;edEtage();edUI();});
+     B(g,'Étage ▶',()=>{ED.etg++;edEtage();edUI();});}
+    {const l=el('div','uline',b);
+     const t=el('span',null,l);t.style.cssText='color:#bfae8e;font-size:11px;flex:1';
+     t.textContent=(E.nom||('Étage '+(ED.etg+1)))+' · '+(ED.etg+1)+' sur '+ED.etages.length;
+     const inp=document.createElement('input');inp.type='text';inp.value=E.nom||'';
+     inp.onchange=ev=>{E.nom=ev.target.value;edStore();edUI();};l.appendChild(inp);}
+    {const g=R2(b);
+     B(g,'+ Ajouter un étage',()=>{edEtageAjoute();edUI();},'go');
+     B(g,'− Supprimer cet étage',()=>{if(!edEtageSuppr())ED.dernier='il faut garder un étage';edUI();},'danger');}
+    edVue3D(b);
     P1(b,'Clic : poser ou enlever une salle. Clic droit : changer son type.','tip');
     if(!ED.floor)ED.floor={cells:{'0,0':'start'}};
     const gd=el('div',null,b);gd.id='edgrid';
@@ -6197,9 +6237,100 @@ function edEtageAuto(){
   });
   ED.cur=garde;
   ED.rooms=salles;ED.idx=-1;
-  ED.floor={cells,salles:quelle};
+  edEtage();ED.etages[ED.etg].cells=cells;ED.etages[ED.etg].salles=quelle;edEtage();
   edStore();
   return{salles:salles.length,grille:nc+'×'+nl,murs,perces};
+}
+/* ---------- VUE EN FAUSSE 3D DES ETAGES ----------
+   Chaque etage est un plateau en losange, empile sur le precedent. On voit
+   d'un coup quelle salle est ou, a quel etage, et de quel type. L'etage que
+   l'on modifie est en clair, les autres en retrait.
+   Projection isometrique classique : x-y donne l'horizontale, x+y la
+   verticale, et la hauteur de l'etage decale le tout vers le haut. */
+/* y0 est recalcule a chaque dessin : la pile monte vers le haut, donc plus
+   il y a d'etages, plus il faut descendre le plancher pour que tout tienne. */
+const ISO={tw:32,th:17,dz:54,x0:150,y0:40};
+function isoXY(x,y,e){
+  return[ISO.x0+(x-y)*ISO.tw/2, ISO.y0+(x+y)*ISO.th/2-e*ISO.dz];
+}
+function isoCell(px,py,e){
+  // on inverse la projection pour savoir sur quelle case on a clique
+  const X=px-ISO.x0,Y=py-ISO.y0+e*ISO.dz;
+  const x=(X/(ISO.tw/2)+Y/(ISO.th/2))/2, y=(Y/(ISO.th/2)-X/(ISO.tw/2))/2;
+  return[Math.round(x),Math.round(y)];
+}
+function edVue3D(par){
+  const E=edEtage();
+  const n=ED.etages.length;
+  ISO.y0=34+(n-1)*ISO.dz;
+  const cv2=document.createElement('canvas');
+  cv2.width=300;cv2.height=Math.round(ISO.y0+7*ISO.th+34);
+  cv2.style.cssText='width:100%;border:1px solid #3d3147;border-radius:4px;background:#13101a;cursor:pointer;display:block;margin:6px 0';
+  const g=cv2.getContext('2d');
+  const dess=()=>{
+    g.clearRect(0,0,cv2.width,cv2.height);
+    g.fillStyle='#13101a';g.fillRect(0,0,cv2.width,cv2.height);
+    // du bas vers le haut : l'etage du dessous se dessine en premier
+    for(let i=ED.etages.length-1;i>=0;i--){
+      const et=ED.etages[i],act=i===ED.etg,al=act?1:.34;
+      const cls=Object.keys(et.cells||{});
+      // le plateau
+      g.globalAlpha=al*.5;g.strokeStyle=act?'#8a6fb0':'#3d3147';g.lineWidth=1;
+      for(let q=-4;q<=4;q++){
+        const a=isoXY(q,-3,i),b2=isoXY(q,3,i);
+        g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b2[0],b2[1]);g.stroke();
+        const c=isoXY(-4,q,i),d2=isoXY(4,q,i);
+        g.beginPath();g.moveTo(c[0],c[1]);g.lineTo(d2[0],d2[1]);g.stroke();}
+      g.globalAlpha=al;
+      // les salles, du fond vers l'avant pour que le relief se lise
+      cls.map(k=>k.split(',').map(Number)).sort((p,q2)=>(p[0]+p[1])-(q2[0]+q2[1]))
+        .forEach(([x,y])=>{
+          const t=et.cells[x+','+y],col=EDTCOL[t]||'#a8564a';
+          const p=isoXY(x,y,i),hw=ISO.tw/2,hh=ISO.th/2,EP=9;
+          // le flanc, pour l'epaisseur
+          g.fillStyle='rgba(10,6,14,'+(al*.55)+')';
+          g.beginPath();g.moveTo(p[0]-hw,p[1]);g.lineTo(p[0],p[1]+hh);
+          g.lineTo(p[0]+hw,p[1]);g.lineTo(p[0]+hw,p[1]+EP);
+          g.lineTo(p[0],p[1]+hh+EP);g.lineTo(p[0]-hw,p[1]+EP);g.closePath();g.fill();
+          // le dessus
+          g.fillStyle=col;
+          g.beginPath();g.moveTo(p[0],p[1]-hh);g.lineTo(p[0]+hw,p[1]);
+          g.lineTo(p[0],p[1]+hh);g.lineTo(p[0]-hw,p[1]);g.closePath();g.fill();
+          g.strokeStyle='rgba(10,6,14,.8)';g.lineWidth=1;g.stroke();
+          if(act){g.fillStyle='rgba(10,6,14,.9)';g.font='700 9px Tahoma,sans-serif';
+            g.textAlign='center';g.textBaseline='middle';
+            g.fillText(t[0].toUpperCase(),p[0],p[1]);}
+        });
+      // l'etiquette de l'etage
+      const e0=isoXY(-4,3,i);
+      g.globalAlpha=act?1:.5;g.fillStyle=act?'#ffe9a8':'#8f8272';
+      g.font=(act?'700 ':'')+'10px Tahoma,sans-serif';g.textAlign='left';g.textBaseline='middle';
+      g.fillText((et.nom||('Étage '+(i+1)))+' · '+cls.length+' salle(s)',6,e0[1]+6);
+    }
+    g.globalAlpha=1;
+  };
+  dess();
+  const pose=(ev,droit)=>{
+    const r=cv2.getBoundingClientRect();
+    const px=(ev.clientX-r.left)*cv2.width/r.width,py=(ev.clientY-r.top)*cv2.height/r.height;
+    const[x,y]=isoCell(px,py,ED.etg);
+    if(Math.abs(x)>4||Math.abs(y)>3)return;
+    const k=x+','+y,E2=edEtage();
+    if(droit){if(E2.cells[k])E2.cells[k]=EDTYPES[(EDTYPES.indexOf(E2.cells[k])+1)%EDTYPES.length];}
+    else if(E2.cells[k]){delete E2.cells[k];if(E2.salles)delete E2.salles[k];}
+    else E2.cells[k]='fight';
+    edStore();dess();
+  };
+  cv2.onclick=ev=>pose(ev,false);
+  cv2.oncontextmenu=ev=>{ev.preventDefault();pose(ev,true);};
+  cv2.ondblclick=ev=>{
+    const r=cv2.getBoundingClientRect();
+    const px=(ev.clientX-r.left)*cv2.width/r.width,py=(ev.clientY-r.top)*cv2.height/r.height;
+    const[x,y]=isoCell(px,py,ED.etg),E2=edEtage(),q=E2.salles&&E2.salles[x+','+y];
+    if(q!==undefined&&ED.rooms[q]){ED.cur=edFix(JSON.parse(JSON.stringify(ED.rooms[q])));ED.idx=q;
+      ED.tab='salle';ED.dernier='salle ouverte depuis le plan';edUI();}
+  };
+  par.appendChild(cv2);
 }
 function edSnap(v){return ED.snap?Math.round(v/ED.snap)*ED.snap:Math.round(v);}
 /* Le dernier prop touche passe au premier plan. Deux choses a la fois :
