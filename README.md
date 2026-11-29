@@ -169,6 +169,10 @@ et finit à plat : les deux premières bandes donnent la reptation, les quatre
 suivantes l'effondrement. Chaque image est calée **par le bas**, donc les
 pattes restent au sol pendant que le corps s'aplatit.
 
+**Taille.** Mesuré, pas estimé : une pose de reptation fait **120 × 52 px
+monde** pour un héros de 48 × 60 — sa longueur vaut donc deux fois la hauteur
+du héros. Le rayon de contact suit, à 23.
+
 Il ne charge pas droit. Trois états :
 
 | État | Ce qu'il fait | Image |
