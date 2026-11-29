@@ -162,6 +162,32 @@ queue derrière, et on recule le centre d'une demi-largeur pour que la tête
 tombe pile sur le projectile. Sans ça la traînée précédait le tir. Réglage
 *volt* pour revenir au zigzag d'avant.
 
+## Tic, le rampant
+
+Découpé de `assets/planche-rampant.webp` (4 × 6). La créature part accroupie
+et finit à plat : les deux premières bandes donnent la reptation, les quatre
+suivantes l'effondrement. Chaque image est calée **par le bas**, donc les
+pattes restent au sol pendant que le corps s'aplatit.
+
+Il ne charge pas droit. Trois états :
+
+| État | Ce qu'il fait | Image |
+|---|---|---|
+| rôde | tourne en cercle autour de toi, une part vers toi, une part perpendiculaire ; il change de main de temps en temps | colonne de gauche lue 3 4 5 5 4 3 — il se ramasse et se redresse |
+| se ramasse | 0,38 s, il vise | la pose la plus basse |
+| saute | vraie parabole sur `e.z`, il passe par-dessus ce qui traîne et retombe sur toi | bras devant |
+
+À la réception : secousse, poussière, et un cœur si tu es encore dessous.
+
+**Les cadavres tombent dans le sens où ils meurent.** L'angle est celui du
+recul reçu, à défaut celui qui l'éloigne de toi ; au-delà d'un quart de tour
+l'image est retournée plutôt que mise la tête en bas, et le pivot est au
+milieu du corps, pas aux pieds. Trois Tic tués ensemble gisent donc dans trois
+directions différentes.
+
+Bouton *tic (le rampant)* dans le bac à sable, et dans la liste d'ennemis de
+l'éditeur.
+
 ## Bombes
 
 On en ramasse sur les ennemis (une chance sur six), on en lance avec `E`.
