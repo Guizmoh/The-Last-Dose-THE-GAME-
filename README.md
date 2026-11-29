@@ -162,6 +162,31 @@ queue derrière, et on recule le centre d'une demi-largeur pour que la tête
 tombe pile sur le projectile. Sans ça la traînée précédait le tir. Réglage
 *volt* pour revenir au zigzag d'avant.
 
+## Les 64 meubles de maison
+
+Découpés de `assets/planche-meubles.webp` (8 × 8). Lits, canapés, fauteuils,
+tables, bibliothèques, commodes, lampes, tapis, plantes, tableaux, cuisine,
+salle de bain, portes, fenêtres, escaliers.
+
+Cette planche-là n'a **pas de fond blanc** mais un crème chaud avec une
+vignette : le seuil habituel ne séparait rien, il trouvait du contenu dans
+79 % de l'image. Ce qui sépare, c'est le **contour sombre** que porte chaque
+objet — on le ferme, on remplit l'intérieur, et on tient la silhouette ; le
+fond, lui, n'a pas de contour. Un objet aux morceaux détachés, comme la
+suspension et sa chaîne, garde les blocs qui font au moins 12 % du plus gros.
+
+116 ko pour 64 meubles, découpe sans alpha résiduel.
+
+Ils entrent dans le jeu comme les props de rue : `MSA.r[clé]`, empreinte au
+sol `FOOT_RUE`, et une liste `MSBLOCK` de ce qui bloque. Les **tapis,
+tableaux, appliques et lustres** ne bloquent pas ; le reste, si. Ils
+apparaissent dans l'éditeur sous *Meubles de maison*, et la recherche les
+trouve.
+
+Trois plans de pièce les emploient — `tplChambre`, `tplSalon`, `tplCuisine` —
+et l'étage **3B, Le Couloir** les prend : c'est sa chambre, il lui fallait ses
+meubles, pas du mobilier d'hôpital.
+
 ## Tic, le rampant
 
 Découpé de `assets/planche-rampant.webp` (4 × 6). La créature part accroupie
