@@ -407,7 +407,9 @@ une planche agrandie est fabriquée une fois pour toutes :
 - contraste et saturation légèrement remontés (0,22, pas plus : au-delà le
   capuchon s'écrase en noir) ;
 - un **contour sombre** d'un pixel d'origine, pour qu'il se détache du sol
-  quelle que soit la salle.
+  quelle que soit la salle — c'est lui, le trait noir autour du héros. Il se
+  coupe tout seul avec le réglage *Contour sombre du héros*, sans perdre
+  l'agrandissement EPX.
 
 Les planches d'ennemis et de cadavres reçoivent le même agrandissement, en une
 passe sur la planche entière, mais **sans contour** : il tomberait dans la
@@ -786,17 +788,19 @@ jeu, le joueur est arrêté net à l'entrée de la boîte du lit pivoté.
 
 ## Profondeur et occlusion
 
-Derrière un mur ou un grand meuble, **on ne te voit plus du tout**. Le fantôme
-à 30 % qui laissait deviner le corps à travers le décor a été retiré : il
-cassait l'illusion de la perspective.
+Le fantôme à 30 % qui laissait deviner le corps à travers le décor a été
+retiré : il cassait l'illusion. Trois cas, décidés par `playerCache()`, qui
+renvoie `{top,h,plein}` :
 
-Ce qui décide, c'est la **hauteur de l'obstacle** (`playerCache()` renvoie
-`{top,h}`) :
+| Situation | Ce qu'on voit |
+|---|---|
+| adossé à la **bande de mur du haut** | **tout** — dans la scène tu es devant elle, même si elle se dessine après toi |
+| derrière une **caisse, table, lit** (≤ 84 px) | la tête dépasse : la coupe remonte aux épaules |
+| derrière un **mur ou un grand meuble** (> 84 px) | rien |
+| devant le **décor du bas** | le bas du corps passe derrière : l'ordre de dessin suffit |
 
-| Obstacle | Hauteur | Ce qu'on voit |
-|---|---|---|
-| caisse, table, lit | ≤ 84 px | la tête dépasse : la coupe remonte aux épaules |
-| mur, bande de mur, grand meuble | > 84 px | rien |
+Le piège était de traiter la bande du haut comme un mur : elle se dessine
+après le joueur, mais c'est une question d'ordre, pas de profondeur.
 
 
 
@@ -829,6 +833,29 @@ Panneau à gauche, en **abréviations** pour tenir dans la colonne :
 
 Dessous, des pastilles pour les effets actifs du profil de tir (feu, toxique,
 gel, arc, perforation, ricochet, vol de vie, tête chercheuse, explosion).
+
+## Les trois créatures de boss
+
+Découpées de trois planches 6×4 (`assets/planche-spectre|demon|bete.webp`).
+Les colonnes sont les poses — **repos, repos, armement, frappe, retour,
+repos** — et les lignes donnent deux vues : de face (`f`) et de trois quarts
+(`q`). D'où les clés `spectre_farm`, `demon_qfrap`, `bete_fret`.
+
+| Boss | Créature | Attaque dessinée d'après sa pose |
+|---|---|---|
+| **LE CHUCHOTEUR** (4A) | spectre encapuchonné | `faux` — sa pose de frappe trace un croissant de feu, donc l'attaque balaie un arc devant lui, d'un bord à l'autre, en passes alternées |
+| **LE BRASIER** (4B) | démon cornu | `seisme` — sa pose de frappe est un coup au sol : onde de choc en anneau, puis des colonnes de feu qui remontent vers toi |
+| **LA CHOSE À SIX YEUX** (4B mini) | bête à six yeux | `morsure` — elle fonce, mord en gerbe courte, et recommence |
+
+La pose suit le **mode** du boss : repos en boucle lente, puis `arm` pendant
+0,18 s, `frap` pendant 0,27 s, `ret` ensuite. La bonne image tombe donc pile
+sur le bon moment de l'attaque, sans table d'animation séparée.
+
+**Netteté.** La planche est stockée à l'échelle **2** (`BOSSA.ech`) et dessinée
+à la moitié : un pixel de planche pour un pixel d'écran au lieu d'un
+grossissement ×2. Et comme c'est de la peinture et non du pixel art, le
+lissage est **activé** pour ces sprites-là — ici il sert la netteté au lieu de
+lui nuire. 411 ko pour 36 cadres en WebP q92.
 
 ## Mini-carte
 
