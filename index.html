@@ -168,7 +168,7 @@ addEventListener('resize',resize);resize();
 const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* ---------- RÉGLAGES (game feel) ---------- */
-const DEF={speed:250,accel:13,friction:17,rate:5.1,tearSpeed:430,range:.6,inherit:.85,tearSize:1,aim:'4',kb:140,shake:0,hitstop:1,kick:.5,fx:1,glow:1,vign:.85,move:'classique',rattrap:1,contour:1,rendu:1,punch:.65,net:.55,hd:1,cerne:1,arme:1,dmgX:1,god:0,useEd:0,useEdF:0,hitbox:0,enemySpeed:1,density:1,bulletSpeed:1,focus:0,showHit:1};
+const DEF={speed:250,accel:13,friction:17,rate:5.1,tearSpeed:430,range:.6,inherit:.85,tearSize:1,aim:'4',kb:140,shake:0,hitstop:1,kick:.5,fx:1,glow:1,vign:.85,move:'classique',rattrap:1,contour:1,rendu:1,punch:.65,net:.55,hd:1,cerne:1,arme:1,volt:1,dmgX:1,god:0,useEd:0,useEdF:0,hitbox:0,enemySpeed:1,density:1,bulletSpeed:1,focus:0,showHit:1};
 /* ---------- SENSATIONS DE DEPLACEMENT ----------
    accel et friction sont des taux exponentiels : la vitesse rejoint sa cible
    a 1-e^(-taux*dt). Plus le taux est haut, plus le demarrage et l'arret sont
@@ -3983,6 +3983,8 @@ function drawPlayer(){
   else if(sp>40){const a=an['walk'+d];f=a[Math.floor(P.walkT||0)%a.length];}
   else{const a=an['idle'+d];f=a[Math.floor(time*5)%a.length];}
   const lg=onLedge(P.x,P.y);
+  // l'arme d'abord, le corps ensuite : la tete repasse devant le canon
+  drawPistolet();
   drawFrame(c,f,P.x,P.y+P.r*.9-(P.recoil>.5?2:0)+(lg>1?3:0),lg,lg);
   if(stats&&stats.bouclier){
     const a=faceA(),cx=P.x+Math.cos(a)*16,cy=P.y-8+Math.sin(a)*12;
@@ -3996,7 +3998,6 @@ function drawPlayer(){
     ctx.restore();}
   if(stats&&stats.skull)drawX('o_skulls',P.x+Math.cos(P.skA||0)*40,P.y-8+Math.sin(P.skA||0)*16,false,.4,.4);
   if(stats&&stats.ally){const ax2=P.x+Math.cos(P.allyA||0)*36,ay2=P.y+Math.sin(P.allyA||0)*14;drawX('e_ghost',ax2,ay2-4+(Math.floor(time*4)%2)*2,false,.5,.5,.7);}
-  drawPistolet();
   if(T.showHit){const h=hb(),x=Math.round(h.x/2)*2,y=Math.round(h.y/2)*2;ctx.fillStyle='#1a1216';ctx.fillRect(x-4,y-4,8,8);ctx.fillStyle='#ffffff';ctx.fillRect(x-2,y-2,4,4);}
 }
 /* ---------- COEURS EN PIXEL ART ----------
@@ -4404,7 +4405,17 @@ function render(){
     if(tk==='beam'){ctx.fillStyle='rgba(190,30,50,.85)';ctx.fillRect(Math.round(t.x/2)*2-3,Math.round((t.y-t.z)/2)*2-3,6,6);continue;}
     if(tk==='flame'){const p=t.age/t.life;ctx.globalAlpha=1-p;ctx.fillStyle=p<.4?'#ffd23a':p<.7?'#ff7a1a':'#c42a1a';circle(t.x,t.y-t.z,t.r*(1+p));ctx.globalAlpha=1;continue;}
     if(tk==='shard'){ctx.save();ctx.translate(t.x,t.y-t.z);ctx.rotate(ang+t.age*18);ctx.fillStyle='#cfe8f2';ctx.beginPath();ctx.moveTo(6,0);ctx.lineTo(-3,4);ctx.lineTo(-3,-4);ctx.closePath();ctx.fill();ctx.restore();continue;}
-    if(tk==='volt'){ctx.strokeStyle='#ffd23a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(t.x-Math.cos(ang)*9,t.y-t.z-Math.sin(ang)*9);
+    if(tk==='volt'){
+      /* L'arc turquoise de la planche. Il naît en point et se déroule en
+         traînée : on tourne de ang+PI pour que la tête soit devant et la
+         queue derrière, et on recule le centre d'une demi-largeur pour que
+         la tête tombe pile sur le projectile. */
+      if(ARMA.r.e0&&T.volt!==0){
+        const i=Math.min(5,Math.floor(t.age*24)),f=ARMA.r['e'+i];
+        if(f){const sc=.72,w=f[2]*PX/ARMA.ech*sc;
+          drawArme('e'+i,t.x-Math.cos(ang)*w*.5,(t.y-t.z)-Math.sin(ang)*w*.5,ang+Math.PI,sc);
+          continue;}}
+      ctx.strokeStyle='#ffd23a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(t.x-Math.cos(ang)*9,t.y-t.z-Math.sin(ang)*9);
       ctx.lineTo(t.x+Math.sin(ang)*4,t.y-t.z-Math.cos(ang)*4);ctx.lineTo(t.x+Math.cos(ang)*9,t.y-t.z+Math.sin(ang)*9);ctx.stroke();continue;}
     if(tk==='blade'){ctx.save();ctx.translate(t.x,t.y-t.z);ctx.rotate(t.age*26);ctx.fillStyle='#dfe9ee';ctx.fillRect(-10,-2,20,4);ctx.fillStyle='#9fb0bd';ctx.fillRect(-10,-2,20,1);ctx.restore();continue;}
     if(tk==='gas'){const q=t.age/t.life;ctx.globalAlpha=(1-q)*.65;ctx.fillStyle='#7cd44a';circle(t.x,t.y-t.z,t.r*(1+q*1.6));ctx.globalAlpha=1;continue;}

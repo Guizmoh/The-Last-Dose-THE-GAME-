@@ -146,6 +146,9 @@ et chaque image a sa fenêtre.
 Le recul repousse l'arme de 5 px vers l'arrière pendant 14 centièmes. Réglage
 *Pistolet dans la main* pour la cacher. Pendant une roulade elle est rangée.
 
+Elle se dessine **avant le corps** : la tête repasse devant le canon, comme
+un bras tendu sous le menton. Dessinée après, elle barrait le visage.
+
 **La bombe** suivait déjà une parabole, mais on ne voyait qu'un sachet de
 poudre. Elle porte maintenant le bidon de la planche, et surtout : l'angle du
 dessin est la **tangente de l'arc**, pas la direction du lancer. On la voit
@@ -153,8 +156,11 @@ donc monter le nez en l'air puis piquer. Une ombre au sol dit où elle va
 retomber. À l'arrivée, mèche allumée qui clignote ; à l'explosion, la boule de
 feu puis la fumée qui monte.
 
-La troisième ligne de la planche — l'éclair turquoise — est dans l'atlas
-(`e0..e5`) et attend une arme électrique.
+**Le taser** prend la troisième ligne, l'arc turquoise. Il naît en point et se
+déroule en traînée ; on tourne de `ang+π` pour que la tête soit devant et la
+queue derrière, et on recule le centre d'une demi-largeur pour que la tête
+tombe pile sur le projectile. Sans ça la traînée précédait le tir. Réglage
+*volt* pour revenir au zigzag d'avant.
 
 ## Bombes
 
