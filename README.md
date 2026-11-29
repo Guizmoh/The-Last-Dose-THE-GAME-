@@ -162,6 +162,33 @@ queue derrière, et on recule le centre d'une demi-largeur pour que la tête
 tombe pile sur le projectile. Sans ça la traînée précédait le tir. Réglage
 *volt* pour revenir au zigzag d'avant.
 
+## Les étages d'hôpital et de maison sur leurs vraies cartes
+
+**3A** joue sur les six tuiles d'hôpital, **3B** sur les six de maison. Chaque
+salle tire une tuile et la garde.
+
+Une salle est redessinée dans un tampon de 480×320, donc embarquer du 1024²
+ne sert à rien : chaque tuile est recadrée sur une bande 3:2 — un plan
+d'étage se lit très bien en large — puis réduite. **216 ko pour les douze.**
+
+Les murs sont calculés **hors ligne**, par le même procédé que l'outil de
+l'éditeur (le quart le plus sombre est du vide, le quart le plus clair qui
+borde ce vide est un mur, puis on perce les cloisons les plus minces jusqu'à
+ce que tout communique) et livrés avec l'image : 19 à 69 rectangles par
+tuile. Le jeu reçoit une carte jouable, pas un fond d'écran.
+
+Deux garde-fous :
+
+- tout mur qui barrerait une des **quatre portes** de la salle est retiré au
+  chargement — une cloison en travers d'une porte enfermerait le joueur ;
+- une salle qui a une carte **ne reçoit plus de meubles générés** : la tuile
+  porte déjà les siens, les empiler n'aurait aucun sens.
+
+**Les teintes de couleur par étage ont été retirées.** Sépia, pourriture,
+égout, négatif, overdose : les huit étages jouent maintenant sur leur décor
+tel quel. Le contraste et la netteté du décor restent, eux — c'est un autre
+réglage.
+
 ## Les 64 meubles de maison
 
 Découpés de `assets/planche-meubles.webp` (8 × 8). Lits, canapés, fauteuils,
