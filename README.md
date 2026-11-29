@@ -622,6 +622,18 @@ sol, aucune flaque.
 Deux curseurs permettent de doser : *densité des effets d'arme* et *lueur des
 projectiles*.
 
+## La taille du héros
+
+Il est peint en 24×30, soit 48×60 px monde. À côté des décors importés — dont
+les meubles et les conduites sont à l'échelle d'une vraie pièce — il faisait
+petit. Un facteur de dessin le remet à sa place : **1,25 par défaut**, réglable
+de 0,8 à 1,8 par *Taille du héros*.
+
+La **boîte de contact ne bouge pas** : c'est la silhouette qui grandit, pas sa
+prise. Changer le rayon aurait modifié l'esquive, le toucher et l'équilibrage
+de tout le jeu pour une question d'image. La coupe d'occlusion aux épaules,
+elle, suit le facteur — sinon la tête ne dépasserait plus au bon endroit.
+
 ## Netteté : où elle se gagne, et où il n'y a rien à gagner
 
 Trois choses différentes étaient confondues sous le mot « flou ».

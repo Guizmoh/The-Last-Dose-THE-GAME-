@@ -168,7 +168,7 @@ addEventListener('resize',resize);resize();
 const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* ---------- RÉGLAGES (game feel) ---------- */
-const DEF={speed:250,accel:13,friction:17,rate:5.1,tearSpeed:430,range:.6,inherit:.85,tearSize:1,aim:'4',kb:140,shake:0,hitstop:1,kick:.5,fx:1,glow:1,vign:.85,move:'classique',rattrap:1,contour:1,rendu:1,punch:.65,net:.55,hd:1,cerne:1,arme:1,volt:1,dmgX:1,god:0,useEd:0,useEdF:0,hitbox:0,enemySpeed:1,density:1,bulletSpeed:1,focus:0,showHit:1};
+const DEF={speed:250,accel:13,friction:17,rate:5.1,tearSpeed:430,range:.6,inherit:.85,tearSize:1,aim:'4',kb:140,shake:0,hitstop:1,kick:.5,fx:1,glow:1,vign:.85,move:'classique',rattrap:1,contour:1,rendu:1,punch:.65,net:.55,hd:1,cerne:1,arme:1,volt:1,heros:1.25,dmgX:1,god:0,useEd:0,useEdF:0,hitbox:0,enemySpeed:1,density:1,bulletSpeed:1,focus:0,showHit:1};
 /* ---------- SENSATIONS DE DEPLACEMENT ----------
    accel et friction sont des taux exponentiels : la vitesse rejoint sa cible
    a 1-e^(-taux*dt). Plus le taux est haut, plus le demarrage et l'arret sont
@@ -227,6 +227,7 @@ const SL=[
  ['net','Netteté du décor',0,1.5,.05],
  ['hd','Héros en haute définition',0,1,1],
  ['cerne','Contour sombre du héros',0,1,1],
+ ['heros','Taille du héros',.8,1.8,.05],
  ['arme','Pistolet dans la main',0,1,1],
  ['Ennemis'],
  ['enemySpeed','Vitesse des ennemis',.4,1.8,.05],
@@ -4075,8 +4076,13 @@ function atlasHD(img,N){
     img.__hd={n:N,c:o};return o;
   }catch(e){img.__hd=null;return null;}
 }
+/* Le heros est peint en 24x30 : a l'ecran ça le rendait petit a cote des
+   decors importes, dont les meubles et les conduites sont a l'echelle d'une
+   vraie piece. Un facteur reglable le remet a sa place. La boite de contact
+   ne bouge pas : c'est la silhouette qui grandit, pas sa prise. */
 function drawFrame(c,f,x,y,sx=1,sy=1){
-  const w=f[2]*PX,h=f[3]*PX;
+  const HZ=(T&&T.heros)||1;
+  const w=f[2]*PX*HZ,h=f[3]*PX*HZ;
   ctx.save();ctx.translate(Math.round(x/2)*2,Math.round(y/2)*2);if(sx!==1||sy!==1)ctx.scale(sx,sy);
   const dx=-Math.round(w/4)*2;
   let fait=false;
@@ -4582,7 +4588,7 @@ function render(){
        const dp=P.rollT>0?drawPlayerRoll:drawPlayer,ft=trTeinte();
        if(ft){ctx.save();ctx.filter=ft;dp();ctx.restore();}else dp();
      }else if(oc.h&&oc.h<=PETIT&&oc.top>0){
-       const cut=Math.max(oc.top,P.y-34);
+       const cut=Math.max(oc.top,P.y-34*((T&&T.heros)||1));
        ctx.save();ctx.beginPath();ctx.rect(P.x-70,cut-220,140,220);ctx.clip();
        drawPlayer();ctx.restore();
        // liseré pour decoller la tete du decor
