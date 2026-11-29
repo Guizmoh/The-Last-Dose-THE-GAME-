@@ -191,6 +191,20 @@ Deux garde-fous :
 tel quel. Le contraste et la netteté du décor restent, eux — c'est un autre
 réglage.
 
+## Les plantes
+
+Deux modèles au lieu d'un (`assets/plante-1.webp`, `plante-2.webp`), tirés au
+sort pour varier. Le tirage dérive de la **position** du prop, donc il est
+stable : une plante ne clignote pas d'un modèle à l'autre entre deux images.
+
+L'ancienne traînait un **bout de fond opaque** — une dalle de sol sous le pot
+et entre les feuilles. Ce n'était pas un défaut d'alpha : le sprite était en
+alpha binaire, sans un seul pixel semi-transparent. C'était du décor resté
+collé au découpage, et aucun seuil de couleur ne pouvait l'enlever sans percer
+les feuilles, trop proches du fond en teinte. Les nouvelles arrivent sur fond
+blanc franc : un seuil suffit, et l'alpha est reforcé en binaire après
+réduction pour qu'aucune frange ne subsiste. 3 ko chacune, 38×57.
+
 ## Les 64 meubles de maison
 
 Découpés de `assets/planche-meubles.webp` (8 × 8). Lits, canapés, fauteuils,
