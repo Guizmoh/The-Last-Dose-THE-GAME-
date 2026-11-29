@@ -323,14 +323,24 @@ Il rejoint l'atlas des créatures sous la clé `cmdt` : mêmes noms
 d'animation, donc **aucun code à lui**. 120 PV, tourelle en éventail,
 visé 86 px de haut.
 
+**Netteté.** Première version : ses cadres étaient rangés comme ceux des
+autres créatures et dessinés **2,8 fois plus grand** — illisible. Ils sont
+maintenant stockés à la taille à laquelle ils sont dessinés, facteur **0,99**
+au lieu de 2,80. Sa planche le peint en 100 px de haut et il en fait 86 à
+l'écran, donc il reste un agrandissement de 1,29 — c'est la limite de la
+planche, pas du moteur.
+
 ### Les impacts au bout des canons
 
 Première ligne de `assets/planche-impacts.webp`, images **1, 4, 5 et 6** : on
 saute les deux plus grosses pour garder un éclair rapide plutôt qu'une
 explosion. 4,4 ko pour les quatre.
 
-Il a **deux pistolets**, donc deux impacts par tir, écartés de part et
-d'autre de la visée et tournés avec elle. L'effet vient **par-dessus**
+Il a **deux pistolets**, donc deux impacts par tir. Les positions sont
+**mesurées sur la planche**, pas estimées : les éclairs qu'elle dessine sont
+à 18 px du centre et 50 px au-dessus des pieds, soit 12 et 33 en unités
+monde. Comme l'écart latéral est symétrique autour de la visée, l'effet se
+retourne tout seul quand il se tourne. L'effet vient **par-dessus**
 l'éclair déjà dessiné sur ses images de tir — c'est volontaire, pour voir ce
 que ça donne ; les images de tir sans leur éclair sont à un changement de
 ligne si c'est trop.
