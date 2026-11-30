@@ -739,6 +739,47 @@ porte du haut.
 L'une est l'outil d'urgence, l'autre l'outil de piège. Un encart l'explique au
 premier vrai combat.
 
+## Les filtres de décor étaient injoignables
+
+Une entrée à un seul élément dans la table des réglages est un **titre de
+section**… sauf les commandes à boutons, qui n'ont pas de curseur et donc pas
+de libellé. Sans liste d'exceptions, `['rendu']` et `['filtre']` devenaient
+des titres et leurs boutons n'étaient **jamais construits** : la *Netteté du
+rendu* et les quatre *Filtres de décor* n'existaient pas dans l'interface.
+Deux réglages sur trente, invisibles. C'est réparé.
+
+## Le panneau de réglages
+
+- l'**éditeur** en premier, tout en haut ;
+- une **recherche** : taper « vignette » ne laisse que la vignette, et ouvre
+  d'office les sections qui répondent (accents ignorés) ;
+- **Tout replier / Tout déplier**, et chaque titre se replie d'un clic ;
+- le pliage est gardé d'une partie à l'autre.
+
+## Ouvrir un niveau du jeu dans l'éditeur
+
+L'éditeur ne savait faire que du neuf. Or les salles du jeu ne sont pas des
+données : elles sont **fabriquées à l'exécution** — un décor, un thème, et un
+plan tiré au sort parmi les modèles. On rejoue donc cette fabrication à vide
+et on récupère ce qu'elle a produit sous forme de props éditables : ce qui
+arrive dans l'éditeur est exactement ce que le jeu aurait posé.
+
+**Les vingt-huit salles de base** sont chargeables, décor, murs et mobilier
+compris :
+
+| étage | salles | props | murs |
+|---|---|---|---|
+| 1A, 1B | 3 décors de rue chacun | 13 à 18 | — |
+| 2A | ego1 à ego6 | 24 à 32 | 52 à 87 |
+| 2B | egout1, egout2 | 32 | 48 à 61 |
+| 3A | hop1 à hop6 | 14 à 28 | 21 à 34 |
+| 3B | mai1 à mai6 | 12 à 17 | 38 à 67 |
+| 4A, 4B | 1 décor chacun | 4 à 6 | — |
+
+Un bouton **Autre tirage** rejoue le plan sur le même décor, puisque c'est un
+tirage. Une fois chargée, la salle s'édite comme n'importe quelle autre :
+sélection, groupes, annulation.
+
 ## Sélection multiple et groupes dans l'éditeur
 
 Trois façons de prendre plusieurs props à la fois :
