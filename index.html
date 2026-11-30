@@ -338,10 +338,33 @@ function majDecor(){
   }catch(e){}
 }
 const panel=document.getElementById('panel'),pbody=document.getElementById('pbody'),cp=document.getElementById('cp');
+let PLIE={};
+try{PLIE=JSON.parse(localStorage.getItem('larmes-plie')||'{}');}catch(e){}
 function buildPanel(){
   pbody.innerHTML='';
+  /* L'editeur se cherchait tout en bas de l'onglet d'a cote. Il est
+     maintenant la premiere chose du panneau. */
+  {const d=document.createElement('div');d.className='grid';
+   const b=document.createElement('button');b.textContent='Ouvrir l’éditeur de niveau';
+   b.className='on';b.style.gridColumn='1/-1';
+   b.onclick=()=>{setPanel(false);edOpen();};
+   d.appendChild(b);pbody.appendChild(d);}
+  /* Les titres replient leur section : le panneau est long, on s'y perd. */
+  let sect=null;
   for(const s of SL){
-    if(s.length===1&&s[0]!=='aim'){const h=document.createElement('h3');h.textContent=s[0];pbody.appendChild(h);continue;}
+    if(s.length===1&&s[0]!=='aim'){
+      const h=document.createElement('h3');
+      const plie=!!PLIE[s[0]];
+      h.textContent=(plie?'▸ ':'▾ ')+s[0];
+      h.style.cursor='pointer';h.title='replier ou déplier';
+      h.onclick=()=>{PLIE[s[0]]=!PLIE[s[0]];
+        try{localStorage.setItem('larmes-plie',JSON.stringify(PLIE));}catch(e){}
+        buildPanel();};
+      pbody.appendChild(h);
+      sect=document.createElement('div');
+      if(plie)sect.style.display='none';
+      pbody.appendChild(sect);
+      continue;}
     const row=document.createElement('div');row.className='row';
     if(s[0]==='rendu'){
       row.innerHTML='<label><span>Netteté du rendu</span></label><div class="seg"></div>';
@@ -379,7 +402,7 @@ function buildPanel(){
       inp.oninput=()=>{T[k]=+inp.value;show();saveT();
         if(k==='punch'||k==='net')majDecor();};
     }
-    pbody.appendChild(row);
+    (sect||pbody).appendChild(row);
   }
 }
 buildPanel();
@@ -395,9 +418,23 @@ let paused=false;
    Elle ne sert qu'une fois dans la vie du joueur, d'ou le drapeau garde
    dans le navigateur. */
 let carte=null;
-let TUTOR=false;
-try{TUTOR=localStorage.getItem('larmes-tuto-roulade')==='1';}catch(e){}
-function tutoVu(){TUTOR=true;try{localStorage.setItem('larmes-tuto-roulade','1');}catch(e){}}
+let TUTOR=false,TUTOB=false;
+try{TUTOR=localStorage.getItem('larmes-tuto-roulade')==='1';
+    TUTOB=localStorage.getItem('larmes-tuto-bombe')==='1';}catch(e){}
+function tutoVu(){TUTOR=true;TUTOB=true;
+  try{localStorage.setItem('larmes-tuto-roulade','1');
+      localStorage.setItem('larmes-tuto-bombe','1');}catch(e){}}
+/* Les deux bombes s'expliquent au premier vrai combat : on a deja les
+   bombes en poche depuis le depart, c'est le moment ou elles servent. */
+function tutoBombe(){
+  if(TUTOB||carte||state!=='play'||floorL!==0)return;
+  if((stats.bombs|0)<=0||enemies.length<2)return;
+  TUTOB=true;try{localStorage.setItem('larmes-tuto-bombe','1');}catch(e){}
+  carte={t:'Les bombes',
+    l:['Clic molette : tu la LANCES, elle explose où elle tombe.',
+       'E : tu la POSES à tes pieds, elle part après sa mèche.'],
+    kk:'MOLETTE',k:'lancer  ·  E  poser'};
+}
 /* ---------- BAC A SABLE ----------
    Construit a l'ouverture du panneau : a ce moment-la tout le jeu est defini
    (buildPanel(), lui, tourne avant WEAPONS et ITEMS).                      */
@@ -611,9 +648,14 @@ addEventListener('keydown',e=>{
   if(e.code==='Escape'){if(ED.on){edClose();return;}setPanel(!paused);}
   if(ED.on){
     const ctrl=e.ctrlKey||e.metaKey;
-    if(ctrl&&e.code==='KeyZ'){e.preventDefault();e.shiftKey?edRefaire():edAnnuler();return;}
-    if(ctrl&&e.code==='KeyY'){e.preventDefault();edRefaire();return;}
-    if(ctrl&&e.code==='KeyD'){e.preventDefault();edDupliquerSous();return;}
+    /* e.code est la POSITION de la touche, pas la lettre : sur un clavier
+       AZERTY, la touche marquee Z renvoie code 'KeyW'. Ctrl+Z ne marchait
+       donc pas. On lit la lettre reellement tapee (e.key), et on garde le
+       code en secours pour les dispositions exotiques. */
+    const L=(e.key||'').toLowerCase();
+    if(ctrl&&(L==='z'||e.code==='KeyZ')){e.preventDefault();e.shiftKey?edRefaire():edAnnuler();return;}
+    if(ctrl&&(L==='y'||e.code==='KeyY')){e.preventDefault();edRefaire();return;}
+    if(ctrl&&(L==='d'||e.code==='KeyD')){e.preventDefault();edDupliquerSous();return;}
     if(e.code==='KeyR'){edRotate();return;}
     if(e.code==='Delete'||e.code==='Backspace'){e.preventDefault();edSupprSous();return;}
     if(e.code==='Equal'||e.code==='NumpadAdd'){e.preventDefault();edTaille(e.shiftKey?1.25:1.05);return;}
@@ -631,7 +673,7 @@ addEventListener('keydown',e=>{
   if(paused)return;
   if(carte){carte=null;tutoVu();if(e.code==='Space'&&P)P.rollWant=true;e.preventDefault();return;}
   if(state==='play'&&P&&e.code==='Space'){P.rollWant=true;return;}
-  if(state==='play'&&P&&e.code==='KeyE'){jetBombe();return;}
+  if(state==='play'&&P&&e.code==='KeyE'){poserBombe();return;}
   if(state==='dead'||state==='end'){if(deathT>.8&&['KeyR','Enter','Space'].includes(e.code))state='title';return;}
   if(state==='title'){
     if(e.code==='ArrowLeft'||e.code==='KeyA')charIdx=0;
@@ -640,6 +682,20 @@ addEventListener('keydown',e=>{
   }
 });
 addEventListener('keyup',e=>{keys[e.code]=false});
+// le clic molette ouvre le defilement automatique dans le navigateur
+addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault();});
+addEventListener('mousedown',e=>{if(e.button===1&&!ED.on)e.preventDefault();});
+/* Manette : on ne lit que ce qui sert ici. R1/RB ou B lance une bombe, au
+   front montant. Le reste des commandes reste au clavier et a la souris. */
+let MANB=[];
+function lireManette(){
+  if(!navigator.getGamepads)return;
+  const g=navigator.getGamepads()[0];if(!g)return;
+  for(const i of[1,5,7]){
+    const on=!!(g.buttons[i]&&g.buttons[i].pressed);
+    if(on&&!MANB[i]&&state==='play'&&P)jetBombe();
+    MANB[i]=on;}
+}
 const touch={l:null,r:null},mouse={down:false,x:0,y:0};let isTouch=false,lastTapL=0;
 function toCv(e){const b=cv.getBoundingClientRect();return{x:(e.clientX-b.left)/b.width*W,y:(e.clientY-b.top)/b.height*H,left:e.clientX<b.left+b.width/2};}
 addEventListener('pointerdown',e=>{
@@ -650,6 +706,7 @@ addEventListener('pointerdown',e=>{
   if(e.pointerType!=='mouse')isTouch=true;
   if(state==='dead'||state==='end'){if(deathT>.8)state='title';return;}
   if(state==='title'){choose(p.x<W/2?0:1);return;}
+  if(e.button===1&&state==='play'&&P){jetBombe();e.preventDefault();return;}
   if(e.pointerType==='mouse'){mouse.down=true;mouse.x=p.x;mouse.y=p.y;return;}
   isTouch=true;
   const st={id:e.pointerId,ox:p.x,oy:p.y,x:p.x,y:p.y};
@@ -1444,9 +1501,13 @@ const LEVELS=[
   /* La rue n'est pas encore un cauchemar : on n'y croise que ce qu'on y
      croise vraiment. Des dealers, des flics, et leurs chiens. Les cracheurs
      et les furies attendent les egouts. */
-  w:[['came',4],['came',3,'toxico',2],['came',3,'policier2',1],
-     ['toxico',3,'came',2,'chienlab',1],['came',3,'flic',1,'chienlab',2],
-     ['cmdt',1,'came',3,'policier2',1]]},
+  /* Le tout premier etage ne montre QUE les trois silhouettes des dernieres
+     planches : le dealer, le policier, et le clone. Rien d'horrifique, rien
+     d'anciennes planches. Les chiens arrivent la nuit, en 1B. */
+  w:[['came',3,'double',1],['came',2,'policier2',1,'double',1],
+     ['policier2',2,'came',2],['double',2,'came',2,'policier2',1],
+     ['came',2,'policier2',2,'double',1],
+     ['cmdt',1,'came',2,'policier2',1,'double',1]]},
  {code:'1B',name:'La Rue, la nuit',sub:'Les gyrophares · Ils ont lâché les chiens',arts:[],grade:'',rue:1,
   boss:'cmd',
   sortie:'Tu soulèves la plaque et tu plonges dans la bouche d’égout.',
@@ -1895,12 +1956,18 @@ function buildRoomGfx(){
       g2.drawImage(fc,z.x/PX,z.y/PX,z.w/PX,z.h/PX,z.x/PX,z.y/PX,z.w/PX,z.h/PX);
     curFGZ=c2;
   }else curFGZ=null;
-  // bande du mur haut : la tete qui depasse passe derriere
+  /* Bande du mur haut : la tete qui depasse passe derriere. Deux exceptions.
+     Dans la RUE, ce "mur" est une facade d'immeuble vue de haut : elle
+     avalait le heros, les ennemis et les tirs sur toute la largeur, pour
+     rien. Et dans tous les cas on DECOUPE le couloir de porte, sinon on
+     disparait en franchissant la porte du haut. */
   let fgT=null;
-  {const y1=Math.round((R.y+4)/PX);
+  if(!room.st){const y1=Math.round((R.y+4)/PX);
    if(y1>2){fgT=document.createElement('canvas');fgT.width=BW;fgT.height=y1;
      const gt=fgT.getContext('2d');gt.imageSmoothingEnabled=false;
-     gt.drawImage(fc,0,0,BW,y1,0,0,BW,y1);}}
+     gt.drawImage(fc,0,0,BW,y1,0,0,BW,y1);
+     const dx=Math.round((R.cx-DOOR-10)/PX),dw=Math.round((DOOR*2+20)/PX);
+     gt.clearRect(dx,0,dw,y1);}}
   curFGT=fgT;
   let fg=null;
   if(room.st&&room.fgY){
@@ -2399,8 +2466,20 @@ function spawnWave(wi){
     const pool=[];for(const v of LEVELS[levelOf(n)].w)for(let i=0;i<v.length;i+=2)pool.push(v[i]);
     if(pool.length)list.push(pick(pool));}
   list.forEach((t,i)=>{
-    let x,y,tries=0;
-    do{x=rnd(R.x+50,R.r-50);y=rnd(R.y+50,R.b-50);tries++;}while((Math.hypot(x-P.x,y-P.y)<230||inProps(x,y,28))&&tries<40);
+    /* Avant : on tirait au hasard et on rejetait tout ce qui tombait a
+       moins de 230 px du joueur. Dans une salle de rue, large mais peu
+       haute, ca ne laissait que les deux bouts — les ennemis arrivaient
+       toujours a gauche ou a droite, a la meme hauteur. On garde une marge
+       de securite plus courte, et on choisit le MEILLEUR de huit tirages
+       plutot que le premier acceptable : ca repeuple le centre. */
+    const libres=[];
+    for(let k=0;k<26;k++){
+      const px=rnd(R.x+44,R.r-44),py=rnd(R.y+40,R.b-36);
+      if(inProps(px,py,28))continue;
+      if(Math.hypot(px-P.x,py-P.y)<165)continue;      // pas dans le dos
+      libres.push([px,py]);}
+    const ch=libres.length?pick(libres):[rnd(R.x+50,R.r-50),rnd(R.y+50,R.b-50)];
+    x=ch[0];y=ch[1];
     if(t==='boss'||t==='miniboss'){x=R.cx;y=R.y+120;{const D=BOSSDEF[LEVELS[levelOf(roomNum)][t==='boss'?'boss':'mini']];banner={n:D.name,d:D.sub,t:3};}SFX.charge();}
     const t0=.7+i*.1;spawnQ.push({type:t,x,y,t:t0,t0});
   });
@@ -2416,9 +2495,20 @@ function splat(x,y,col,n=5,sp=18){
 }
 const HB_OFF=24,HB_R=4;
 const hb=()=>({x:P.x,y:P.y-HB_OFF});
+/* La boite de coup d'un boss etait un CERCLE de rayon min(largeur,hauteur).
+   Pour une silhouette haute et etroite comme Le Vieux — 77 px de large pour
+   165 de haut — ca donnait un disque de 29 px de rayon au milieu du corps :
+   il ne couvrait que le tiers central. Une larme tiree de cote passait sous
+   le disque, et on ne le touchait qu'en lui tirant dessus d'en bas. C'est
+   une ELLIPSE maintenant, calee sur la silhouette dessinee. */
+function bossTouche(e,x,y,pad){
+  const rx=(e.hrx||e.hr||44)+(pad||0),ry=(e.hry||e.hr||44)+(pad||0);
+  const dx=(x-e.x)/rx,dy=(y-(e.hcy||e.y-20))/ry;
+  return dx*dx+dy*dy<=1;
+}
 function tearHits(e,t){
   if(e.inv)return false;
-  if(e.boss)return!(e.mode==='teleport'&&e.st<.4)&&Math.hypot(t.x-e.x,t.y-(e.hcy||e.y-20))<(e.hr||44)+t.r;
+  if(e.boss)return!(e.mode==='teleport'&&e.st<.4)&&bossTouche(e,t.x,t.y,t.r);
   if(e.decoy)return Math.hypot(t.x-e.x,t.y-(e.y-40))<44+t.r;
   const cy=e.gen?(e.y-(e.z||0)-(e.gen.fly?18:10)):e.y;return Math.hypot(t.x-e.x,t.y-cy)<e.r+t.r;
 }
@@ -2487,8 +2577,8 @@ function ring(x,y,n,spd,off,k){
    fournie), a une place qui tourne d'une salve a l'autre : on passe, mais
    jamais au meme endroit deux fois de suite. Les petites salves, elles, ne
    changent pas : a cinq balles bien ecartees, il y a deja de la place. */
-function fan(x,y,ang,n,spread,spd,k){
-  n=Math.max(1,Math.round(n*Math.sqrt(dns())));
+function fan(x,y,ang,n,spread,spd,k,moins){
+  n=Math.max(1,Math.round(n*Math.sqrt(dns()))-(moins||0));
   let saut=-1,larg=0;
   if(n>=7&&spread>=1){
     const t=trou()/6.2832;
@@ -3094,7 +3184,9 @@ function update(dt){
   }
   for(let i=lobs.length-1;i>=0;i--){const l=lobs[i];l.t+=dt;
     if(l.t>=l.d&&l.mienne){
-      poseBombe(l.x1,l.y1,l.dmg,l.rad,l.fuse,'jet');lobs.splice(i,1);continue;}
+      if(l.auto)explose(l.x1,l.y1,l.dmg,l.rad,'jet');
+      else poseBombe(l.x1,l.y1,l.dmg,l.rad,l.fuse,'jet');
+      lobs.splice(i,1);continue;}
     if(l.t>=l.d&&l.kind==='bomb'){ring(l.x1,l.y1,10,120,Math.random()*6.28,'orb');waves.push({x:l.x1,y:l.y1,t:0,boom:1});shake=Math.max(shake,6);SFX.hit();stain(1,l.x1,l.y1,rnd(0,6.28),.6,.6);
       if(Math.hypot(P.x-l.x1,P.y-l.y1)<60)hurt(1,l.x1,l.y1);lobs.splice(i,1);continue;}
     if(l.t>=l.d){if(l.kind!=='gas')ring(l.x1,l.y1,6,95,Math.random()*6.28,'orb');clouds.push({x:l.x1,y:l.y1,t:0,d:l.kind==='gas'?3.5:2.4,slow:l.kind==='gas'||l.slow});burst(l.x1,l.y1,8,'#ecece4',120,.4,2);SFX.pop();lobs.splice(i,1);}}
@@ -3187,8 +3279,8 @@ function updAxes(dt){
       o.x=P.x+Math.cos(P.orbA+o.a)*74;o.y=P.y-18+Math.sin(P.orbA+o.a)*46;
       for(const e of enemies.slice()){
         if(e.inv)continue;
-        const cy=e.boss?e.hcy:e.y-10;
-        if(Math.hypot(e.x-o.x,cy-o.y)>e.r+11)continue;
+        if(e.boss){if(!bossTouche(e,o.x,o.y,11))continue;}
+        else if(Math.hypot(e.x-o.x,(e.y-10)-o.y)>e.r+11)continue;
         const k=e.id;if((o.cd[k]||0)>time)continue;o.cd[k]=time+.34;
         e.hp-=base;e.flash=.13;e.sq=1;
         if(W2.burn)applyState(e,'burn',2);
@@ -3305,8 +3397,9 @@ function explose(x,y,dmg,rad,src){
   for(const e of enemies.slice()){
     if(e.inv)continue;
     const d=Math.hypot(e.x-x,(e.boss?e.hcy:e.y)-y);
-    if(d>rad+e.r)continue;
-    const p=1-Math.min(1,d/(rad+e.r));
+    const port=rad+(e.boss?Math.max(e.hrx||0,e.hry||0):e.r);
+    if(d>port)continue;
+    const p=1-Math.min(1,d/port);
     e.hp-=dmg*(.45+p*.55);e.flash=.1;e.sq=1;
     const a=Math.atan2(e.y-y,e.x-x);e.kx=Math.cos(a)*340*p;e.ky=Math.sin(a)*340*p;
     if(W2.burn||src==='tir')applyState(e,'burn',2.2);
@@ -3329,16 +3422,30 @@ function poseBombe(x,y,dmg,rad,fuse,src){
   bombes.push({x,y,t:0,d:fuse,dmg,rad,src});
   if(bombes.length>24)bombes.shift();
 }
+/* Deux gestes, deux bombes.
+   LANCER (molette du milieu, ou la gachette d'une manette) : elle part en
+   arc et explose A L'ARRIVEE, sans meche. C'est l'outil d'urgence : on vise,
+   ca saute.
+   POSER (E) : elle reste a tes pieds et part apres sa meche, comme avant.
+   C'est l'outil de piege : on la depose et on s'ecarte. */
 function jetBombe(){
   if(state!=='play'||!P||(stats.bombs|0)<=0||P.rollT>0)return false;
   stats.bombs--;
   const a=faceA(),port=130;
   const x=clamp(P.x+Math.cos(a)*port,R.x+16,R.r-16),
         y=clamp(P.y+Math.sin(a)*port,R.y+16,R.b-16);
-  lobs.push({x0:P.x,y0:P.y-14,x1:x,y1:y,t:0,d:.42,mienne:1,
+  lobs.push({x0:P.x,y0:P.y-14,x1:x,y1:y,t:0,d:.42,mienne:1,auto:1,
     dmg:28*stats.bombDmg*(1+(stats.dmg-3.5)*.08),
-    rad:90*stats.bombRad,fuse:.55/Math.max(.4,stats.bombFuse)});
+    rad:90*stats.bombRad,fuse:0});
   SFX.shoot();return true;
+}
+function poserBombe(){
+  if(state!=='play'||!P||(stats.bombs|0)<=0||P.rollT>0)return false;
+  stats.bombs--;
+  poseBombe(clamp(P.x,R.x+16,R.r-16),clamp(P.y+6,R.y+16,R.b-16),
+    28*stats.bombDmg*(1+(stats.dmg-3.5)*.08),
+    90*stats.bombRad,.9/Math.max(.4,stats.bombFuse),'pose');
+  SFX.pop();P.pow=.5;return true;
 }
 /* ---------- ARMES A MECANIQUE PROPRE ----------
    Elles ne changent pas les chiffres mais la facon de se placer : ramener la
@@ -3449,7 +3556,7 @@ const BOSSDEF={
  videOLD:{name:'LE VIDE',sub:"Ce qu'il reste quand tu t'effaces",img:'b_od',hp:540,seq:['whiteout','crossfire','spiral','wallpass','multiring','clouds','fan','summon:ghost','minefield','heartbeat'],rage:'Tout devient blanc…'},
  cmd:{name:'LE COMMANDANT',sub:'La répression · Phase 2 : il retire son casque',img:'b_cmd2',hp:230,doux:1,seq:['arc','teargas','summon:police','shield','arc','teargas','shield'],rage:'Il retire son casque…'},
  vieux:{name:'LE VIEUX',sub:'Deux pistolets · Il ne recule pas d\u2019un pas',
-  img:'b_voice',cr:'cmdt',duo:1,hp:260,tuto:1,
+  img:'b_voice',cr:'cmdt',duo:1,hp:260,tuto:1,seuil2:.15,moins:2,
   seq:['fan','arc','fan','ring','burst','fan','cross','arc','fan','burst'],
   rage:'Tu crois que j\u2019ai peur de toi ?'},
  surv:{name:'LA SURVEILLANTE',sub:'Chef de service · elle te soigne de force',img:'b_soeur2',hp:300,
@@ -3515,9 +3622,13 @@ function updBoss(e,dt){
   /* Phase 2 : certains boss arrivent tot dans la partie. `doux` leur evite
      de doubler leur densite d'un coup — ils accelerent a peine et tirent
      comme en phase 1. Le Commandant est le premier concerne. */
-  const D=e.def,p2=e.hp<e.max*.5,doux=D.doux?1:0,p2d=p2&&!doux;e.ft=(e.ft||0)+dt;
+  /* Le seuil de phase 2 peut etre recule : a 50 % des PV, celle du Vieux
+     arrivait au milieu du combat et durait trop longtemps. */
+  const D=e.def,p2=e.hp<e.max*(D.seuil2||.5),doux=D.doux?1:0,p2d=p2&&!doux;e.ft=(e.ft||0)+dt;
   const spd=(p2?(doux?1.12:1.35):1)*(D===BOSSDEF.dose?Math.min(1.8,1+e.ft/70):1)*(D===BOSSDEF.manque?Math.min(1.7,1+e.ft/60):1);
-  const[bw,bh]=bossDims(e);e.hcy=e.y+10-e.z-bh*PX/2;e.hr=Math.min(bw,bh)*PX*.38;
+  const[bw,bh]=bossDims(e);e.hcy=e.y+10-e.z-bh*PX/2;
+  e.hrx=Math.max(26,bw*PX*.40);e.hry=Math.max(26,bh*PX*.44);
+  e.hr=Math.min(e.hrx,e.hry);                       // garde pour l'existant
   if(p2&&e.ph===1){e.ph=2;e.mode='rage';e.st=1.2;shake=Math.max(shake,14);flashWhite=.5;SFX.die();burst(e.x,e.hcy,40,'#8a8790',260,.8,4);clearBullets(0,0,-1);banner={n:D.rage,d:'',t:2};}
   const cx=e.x,cy=e.hcy,h=hb();
   const done=(t)=>{e.mode='idle';e.at=t/spd/(1+(floorL||0)*.11);};
@@ -3629,7 +3740,9 @@ function updBoss(e,dt){
       SFX.kill();shake=Math.max(shake,7);e.sq=1;}
     if(e.st<=0){e.mordu=0;done(1.1);}
   }else if(e.mode==='fan'){
-    e.sf-=dt;if(e.sf<=0){e.sf=.32/spd;const a=aimAt(cx,cy);fan(cx,cy,a,p2d?7:5,1.1,150,'orb');if(p2)fan(cx,cy,a,4,.5,210,'pill');SFX.spit();e.cnt--;e.sq=1;}
+    e.sf-=dt;if(e.sf<=0){e.sf=.32/spd;const a=aimAt(cx,cy);
+      fan(cx,cy,a,p2d?7:5,1.1,150,'orb',p2?(D.moins||0):0);
+      if(p2)fan(cx,cy,a,4,.5,210,'pill');SFX.spit();e.cnt--;e.sq=1;}
     if(e.cnt<=0)done(1.3);
   }else if(e.mode==='spiral'){
     e.st-=dt;e.sf-=dt;
@@ -3672,7 +3785,7 @@ function updBoss(e,dt){
   else if(e.mode==='hands'){for(let i=0;i<(p2d?3:2);i++)enemies.push(mk('hand',rnd(R.x+60,R.r-60),rnd(R.y+80,R.b-40)));done(1.4);}
   else if(e.mode==='whiteout'){flashWhite=.8;SFX.die();ring(cx,cy,p2d?36:28,70,Math.random()*6.28,'tear');done(1.6);}
   else if(e.mode==='arc'){
-    e.sf-=dt;if(e.sf<=0){e.sf=.38/spd;fan(cx,cy,aimAt(cx,cy)+(e.cnt%2?.12:-.12),p2d?13:9,2.2,210,'slug');e.cnt--;SFX.shoot();}
+    e.sf-=dt;if(e.sf<=0){e.sf=.38/spd;fan(cx,cy,aimAt(cx,cy)+(e.cnt%2?.12:-.12),p2d?13:9,2.2,210,'slug',p2?(D.moins||0):0);e.cnt--;SFX.shoot();}
     if(e.cnt<=0)done(1.2);
   /* TUTO — la salve sans porte. Quarante balles en cercle serre autour du
      joueur, qui se referment lentement : a cet espacement on ne passe pas
@@ -3712,9 +3825,10 @@ function updBoss(e,dt){
     e.sf-=dt;
     if(e.sf<=0){e.sf=.34/spd;
       const a=aimAt(cx,cy),ec=.36+(e.cnt%2)*.1;
+      const nb=Math.max(1,(p2d?3:2)-(p2?(D.moins||0)/2:0));
       for(const sd of[-1,1]){
         const ox=-Math.sin(a)*sd*12,oy=Math.cos(a)*sd*12;
-        for(let i=0;i<(p2d?3:2);i++)
+        for(let i=0;i<nb;i++)
           shootE(cx+ox,cy+oy,a-sd*ec+sd*i*.09,196+i*28,'slug');}
       SFX.shoot();e.sq=1;e.cnt--;}
     if(e.cnt<=0)done(1.2);
@@ -4012,7 +4126,13 @@ function drawEnemy(e){
     ctx.save();if(e.al!==undefined)ctx.globalAlpha=e.al;
     // peinture, pas pixel art : le lissage sert la nettete au lieu de la nuire
     if(ech!==1)ctx.imageSmoothingEnabled=true;
-    ctx.translate(Math.round(x/2)*2,Math.round(y/2)*2);ctx.scale(2-br,br);ctx.drawImage(img,sx,sy,iw,ih,-Math.round(w/4)*2,-h,w,h);
+    /* Les planches de creature sont peintes de profil vers la GAUCHE. Sans
+       miroir, Le Vieux restait tourne du meme cote quoi qu'il arrive : on
+       le voyait tirer dans son dos. On retourne la silhouette quand le
+       joueur est a droite. */
+    const mir=pc&&P.x>e.x?-1:1;
+    ctx.translate(Math.round(x/2)*2,Math.round(y/2)*2);ctx.scale((2-br)*mir,br);
+    ctx.drawImage(img,sx,sy,iw,ih,-Math.round(w/4)*2,-h,w,h);
     if(e.mode==='shield'&&e.st>0){ctx.strokeStyle='rgba(255,40,40,'+(.4+Math.sin(e.t*30)*.3)+')';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(e.x+e.dx*700,e.y+e.dy*700);ctx.stroke();}
     if(e.def.img!=='suture'&&(e.flash>0||e.ph===2)){ctx.globalCompositeOperation='lighter';ctx.globalAlpha=e.flash>0?.5:.12+Math.sin(e.t*8)*.06;ctx.drawImage(img,sx,sy,iw,ih,-Math.round(w/4)*2,-h,w,h);}
     ctx.restore();
@@ -5494,9 +5614,17 @@ function drawCarte(){
   // l'ombre portee, puis le carton
   ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(bx+7,by+9,bw,bh);
   ctx.fillStyle='#15101c';ctx.fillRect(bx,by,bw,bh);
-  ctx.strokeStyle='rgba(232,220,196,.22)';ctx.lineWidth=2;
-  ctx.strokeRect(bx+7,by+7,bw-14,bh-14);
-  bandeChantier(bx,by,bw,11);bandeChantier(bx,by+bh-11,bw,11);
+  ctx.strokeStyle='rgba(232,220,196,.16)';ctx.lineWidth=1;
+  ctx.strokeRect(bx+11,by+11,bw-22,bh-22);
+  /* Plus de bandes de chantier : une reglure rouge a gauche, comme la
+     marge d'un carnet, et quatre equerres aux angles — le meme vocabulaire
+     que les contours de salle de la carte. */
+  ctx.fillStyle='#b4232e';ctx.fillRect(bx,by,5,bh);
+  ctx.strokeStyle='#e8dcc4';ctx.lineWidth=3;
+  {const L=26;
+   for(const[cx,cy,sx,sy]of[[bx+2,by+2,1,1],[bx+bw-2,by+2,-1,1],
+                            [bx+2,by+bh-2,1,-1],[bx+bw-2,by+bh-2,-1,-1]]){
+     ctx.beginPath();ctx.moveTo(cx+sx*L,cy);ctx.lineTo(cx,cy);ctx.lineTo(cx,cy+sy*L);ctx.stroke();}}
 
   ctx.textAlign='left';
   const mx=bx+40;
@@ -6996,10 +7124,12 @@ function autoPilote(dt){
   if(urgence&&(P.rollCd||0)<=0&&(P.rollT||0)<=0)P.rollWant=true;
 }
 function loop(now){
+  lireManette();
   const dt=Math.min(.05,(now-last)/1000);last=now;
   veilleRendu(dt);
   if(ED.on){if(loaded)edRender();requestAnimationFrame(loop);return;}
   if(carte&&AUTO)carte=null;
+  if(!AUTO)tutoBombe();
   if(TURBO&&state==='play'&&!paused){
     for(let i=0;i<TURBO;i++){
       if(hitstop>0)hitstop=0;
@@ -7031,7 +7161,23 @@ sallesList(){return floor.list.map((r,i)=>({i,type:r.type,cleared:!!r.cleared}))
 etat(){return {hp:+P.hp.toFixed(1),max:stats.maxHp,n:enemies.length,file:spawnQ.length,
   ouvert:doorsOpen,objets:owned.length,armes:Object.values(P.arms).reduce((a,b)=>a+b,0),
   etage:LEVELS[floorL].code,etat:state,t:+time.toFixed(1),dps:Math.round(puissance()*(PUIS0||20))};},
-soigne(){P.hp=stats.maxHp;return P.hp;},reglage(b,a){if(b)EQ_B=b;if(a!==undefined)EQ_A=a;return[EQ_B,EQ_A];},butin(){return{item:!!item,arme:!!witem,pilules:pills.length};},
+soigne(){P.hp=stats.maxHp;return P.hp;},posesVague(){return spawnQ.map(q=>[Math.round(q.x),Math.round(q.y),q.type]);},refaireVague(){enemies.length=0;spawnQ.length=0;wave=0;spawnWave(0);return spawnQ.length;},
+boite(){const e=enemies.find(x=>x.boss);if(!e)return null;
+  const[bw,bh]=bossDims(e);
+  return{x:Math.round(e.x),y:Math.round(e.y),hcy:Math.round(e.hcy),hr:Math.round(e.hr||0),
+         r:e.r,dessin:[Math.round(bw*PX),Math.round(bh*PX)],
+         pieds:Math.round(e.y+10-(e.z||0)),mode:e.mode};},
+essaiTir(){/* a quelle hauteur une larme tiree de cote touche-t-elle ? */
+  const e=enemies.find(x=>x.boss);if(!e)return null;
+  const[bw,bh]=bossDims(e);
+  const pieds=e.y+10-(e.z||0),tete=pieds-bh*PX;
+  let y0=null,y1=null;
+  for(let y=tete-20;y<=pieds+20;y+=2){
+    if(tearHits(e,{x:e.x-bw*PX*.3,y,r:7})){if(y0===null)y0=y;y1=y;}}
+  return{corps:[Math.round(tete),Math.round(pieds)],
+         touchable:y0===null?null:[Math.round(y0),Math.round(y1)],
+         couverture:y0===null?0:Math.round(100*(y1-y0)/(pieds-tete))};},
+reglage(b,a){if(b)EQ_B=b;if(a!==undefined)EQ_A=a;return[EQ_B,EQ_A];},butin(){return{item:!!item,arme:!!witem,pilules:pills.length};},
 dote(o,w){/* on equipe le pilote comme une vraie partie l'aurait fait */
   for(let i=0;i<w;i++){const k=choisirArme();P.arms[k]=(P.arms[k]||0)+1;P.weapon=k;}
   for(let i=0;i<o;i++){const j=Math.random()*ITEMS.length|0;ITEMS[j].f(stats);owned.push(j);}
@@ -7055,7 +7201,7 @@ journal(){
               salles:cleared0,objets:owned.length,armes:arm});};
   return 1;},
 releve(){return JOURNAL.slice();},
-bossSeqs(){const o={};for(const[k,D]of Object.entries(BOSSDEF))o[k]=D.seq.filter(m=>!m.startsWith('summon:')&&!BOSSMODES.has(m));return o;},get bossMode(){const e=enemies.find(x=>x.boss);return e?e.mode:null;},get carteLue(){if(!carte)return 0;carte=null;return 1;},get salles(){return floor.list.map(r=>(ROOMS[r.artI]||{}).name||r.theme||'?');},get typesEnn(){return enemies.map(e=>e.type);},bloque(x,y){return props.some(p=>p.obst&&x>p.col.x0&&x<p.col.x1&&y>p.col.y0&&y<p.col.y1);},mesureFan(n,sp){eproj.length=0;fan(480,320,0,n,sp,200,'orb');const A=eproj.map(b=>Math.atan2(b.vy,b.vx)).sort((x,y)=>x-y);let g=0;for(let i=1;i<A.length;i++)g=Math.max(g,A[i]-A[i-1]);const r={n:eproj.length,trou:+g.toFixed(3)};eproj.length=0;return r;},mesureBoss(k,p2,dx){const D=BOSSDEF[k];const sv=D.doux;if(dx!==undefined)D.doux=dx;try{const e={def:D,hp:p2?D.hp*.3:D.hp,max:D.hp,x:480,y:260,z:0,t:0,flash:0,mode:'idle',ph:p2?2:1,seq:0,at:0,tx:480,ty:260,st:0,cnt:0,sf:0,mt:0};eproj.length=0;const vu=[];for(let i=0;i<900;i++){updBoss(e,1/60);vu.push(eproj.length);}const m=Math.max(...vu);eproj.length=0;return m;}finally{D.doux=sv;}},typesSalles(n){const sv=floorL,out=[];
+bossSeqs(){const o={};for(const[k,D]of Object.entries(BOSSDEF))o[k]=D.seq.filter(m=>!m.startsWith('summon:')&&!BOSSMODES.has(m));return o;},get bossMode(){const e=enemies.find(x=>x.boss);return e?e.mode:null;},get carteLue(){if(!carte)return 0;carte=null;return 1;},carteVue(){return carte?carte.t:null;},get salles(){return floor.list.map(r=>(ROOMS[r.artI]||{}).name||r.theme||'?');},get typesEnn(){return enemies.map(e=>e.type);},bloque(x,y){return props.some(p=>p.obst&&x>p.col.x0&&x<p.col.x1&&y>p.col.y0&&y<p.col.y1);},mesureFan(n,sp){eproj.length=0;fan(480,320,0,n,sp,200,'orb');const A=eproj.map(b=>Math.atan2(b.vy,b.vx)).sort((x,y)=>x-y);let g=0;for(let i=1;i<A.length;i++)g=Math.max(g,A[i]-A[i-1]);const r={n:eproj.length,trou:+g.toFixed(3)};eproj.length=0;return r;},mesureBoss(k,p2,dx){const D=BOSSDEF[k];const sv=D.doux;if(dx!==undefined)D.doux=dx;try{const e={def:D,hp:p2?D.hp*.3:D.hp,max:D.hp,x:480,y:260,z:0,t:0,flash:0,mode:'idle',ph:p2?2:1,seq:0,at:0,tx:480,ty:260,st:0,cnt:0,sf:0,mt:0};eproj.length=0;const vu=[];for(let i=0;i<900;i++){updBoss(e,1/60);vu.push(eproj.length);}const m=Math.max(...vu);eproj.length=0;return m;}finally{D.doux=sv;}},typesSalles(n){const sv=floorL,out=[];
   for(let L=0;L<LEVELS.length;L++){const c={};
     for(let k=0;k<n;k++){genFloor(L);for(const r of floor.list)c[r.type]=(c[r.type]||0)+1/n;}
     for(const t in c)c[t]=+c[t].toFixed(2);

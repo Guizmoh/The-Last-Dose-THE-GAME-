@@ -622,6 +622,60 @@ sol, aucune flaque.
 Deux curseurs permettent de doser : *densité des effets d'arme* et *lueur des
 projectiles*.
 
+## Les boss : trois fautes trouvées en mesurant
+
+**On ne pouvait toucher Le Vieux qu'en lui tirant dessus d'en bas.** Sa boîte
+de coup était un **cercle** de rayon `min(largeur, hauteur)`. Pour une
+silhouette haute et étroite — 77 px de large pour 165 de haut — ça donnait un
+disque de 29 px au milieu du corps : **35 % de sa hauteur**, et une larme
+tirée de côté passait dessous. C'est une **ellipse** maintenant, calée sur la
+silhouette dessinée : **75 % de couverture**, mesuré.
+
+**Il ne se tournait jamais.** Les planches de créature sont peintes de profil
+vers la gauche, et rien ne les retournait : on le voyait tirer dans son dos.
+La silhouette est mise en miroir quand le joueur passe à droite.
+
+**Sa phase 2 arrivait trop tôt et trop fort.** Elle se déclenche maintenant à
+**15 % de PV** au lieu de 50, et ses salves perdent **deux balles** chacune.
+
+## La rue
+
+1A ne montre plus que les trois silhouettes des dernières planches — le
+dealer, le policier, le clone. Rien d'horrifique, rien des anciennes
+planches ; les chiens arrivent la nuit, en 1B.
+
+**Les apparitions ne collaient plus aux bords.** On tirait une position au
+hasard et on rejetait tout ce qui tombait à moins de 230 px du joueur : dans
+une salle de rue, large mais peu haute, ça ne laissait que les deux bouts. On
+garde une marge plus courte et on tire au sort parmi **toutes** les positions
+valables. Dispersion verticale mesurée : ±51 px → **±88 px**, et le centre
+de la salle est enfin utilisé.
+
+**Le haut de la rue n'avale plus personne.** Ce « mur » est une façade
+d'immeuble vue de haut : elle masquait le héros, les ennemis et les tirs sur
+toute la largeur. Et dans toutes les salles, le **couloir de porte est
+découpé** de la bande de masquage — on ne disparaît plus en franchissant la
+porte du haut.
+
+## Les deux bombes
+
+| geste | ce qui se passe |
+|---|---|
+| **clic molette** (ou R1/B à la manette) | elle part en arc et **explose où elle tombe** |
+| **E** | elle reste **à tes pieds** et part après sa mèche |
+
+L'une est l'outil d'urgence, l'autre l'outil de piège. Un encart l'explique au
+premier vrai combat.
+
+## Ctrl+Z dans l'éditeur, sur un clavier AZERTY
+
+`e.code` est la **position** de la touche, pas la lettre : sur un AZERTY, la
+touche marquée Z renvoie `KeyW`. Ctrl+Z ne pouvait pas marcher. On lit
+maintenant la lettre réellement tapée.
+
+L'éditeur est aussi passé **tout en haut** du panneau de réglages, et les
+titres de section se **replient** d'un clic.
+
 ## L'équilibre : le jeu cessait d'exister à l'étage 2
 
 Mesuré, pas supposé. La puissance du joueur est **géométrique** — chaque
