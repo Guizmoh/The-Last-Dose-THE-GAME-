@@ -657,9 +657,39 @@ certaines salles injouable, alors la fenêtre 3:2 **glisse vers le décor** :
 y=340 pour les trois du haut, y=0 pour celles du bas, 67 à 75 % de décor
 retenu au lieu du cadrage aveugle.
 
-Les murs sont détectés hors ligne comme pour les autres cartes, et l'eau
-reste franchissable : on patauge, c'est un égout. 2A tourne donc sur ses six
-salles ; les deux salles livrées avant elles restent pour 2B.
+Les murs sont détectés hors ligne comme pour les autres cartes. 2A tourne
+sur ses six salles ; les deux salles livrées avant elles restent pour 2B.
+
+### L'eau n'est pas du sol
+
+On ne patauge pas dans un égout : le turquoise bloque au même titre que la
+pierre. La teinte le distingue de la mousse des murs, qui est jaune-vert —
+l'eau veut le vert **et** le bleu au-dessus du rouge.
+
+Une salle doit pourtant rester d'un seul tenant, et on doit pouvoir y entrer.
+Deux garde-fous :
+
+- **le chemin le moins cher.** Quand deux morceaux de sol ne communiquent
+  pas, on les relie par Dijkstra avec la pierre à 1 et l'eau à 8. L'ouverture
+  se fait donc dans une cloison chaque fois que c'est possible, et on ne
+  traverse une mare que s'il n'y a vraiment pas d'autre passage.
+- **les bouches de porte.** Les quatre ouvertures sont dégagées avant la mise
+  en relation, puis rattachées comme n'importe quelle autre zone.
+
+Résultat mesuré en jeu : **1031 cases d'eau sur 1063 sont infranchissables**.
+Les 32 qui restent sont des gués — une bouche de porte qui donne sur l'eau,
+et un passage de 12 cases dans ego6 pour rejoindre une zone de 89 cases qui
+serait sinon inaccessible. Les quatre portes de chacune des dix-huit salles
+de carte sont vérifiées par un test : on entre, et on atteint le centre.
+
+### Les portes ne sont plus démurées à la hache
+
+Le chargeur jetait **tout** rectangle de mur qui mordait un couloir de porte,
+pour ne jamais murer une entrée. Une grande mare qui frôlait une porte
+redevenait donc franchissable sur toute sa surface — et les longs murs des
+cartes d'hôpital disparaissaient pour la même raison. Il les **découpe**
+maintenant : seule la part qui gêne la porte s'en va. Les cartes d'égout, qui
+dégagent déjà leurs bouches hors ligne, gardent leurs murs tels quels.
 
 ## La rue, et seulement la rue
 
