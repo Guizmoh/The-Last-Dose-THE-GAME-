@@ -622,6 +622,29 @@ sol, aucune flaque.
 Deux curseurs permettent de doser : *densité des effets d'arme* et *lueur des
 projectiles*.
 
+## Le sol ne saute plus quand on touche au contraste
+
+Le décor au sol d'une salle — taches, journaux, tapis — était tiré au hasard
+à chaque reconstruction de l'image. Or bouger le curseur de contraste ou de
+netteté **reconstruit la salle** : les taches de sang et les papiers sautaient
+d'un endroit à l'autre à chaque cran.
+
+Ce tirage-là passe maintenant par un **hasard à graine**, fixée par la salle :
+la même salle redonne toujours le même sol. Tout le reste du jeu garde le
+hasard normal. Mesuré : l'empreinte du calque de sol est identique après six
+crans de curseur, alors qu'elle changeait à chaque cran.
+
+## Les Égouts A en une seule carte
+
+2A n'est plus une suite de salles séparées : c'est **une grande carte en
+défilement continu** avec douze zones — départ, couloirs, salles de combat,
+sous-boss, trésor, armurerie, planque, boss. Chaque zone **se ferme quand on
+y entre et se rouvre une fois nettoyée**, et une minicarte en haut à droite
+montre où l'on en est.
+
+Le moteur de carte continue existait déjà dans le jeu mais n'était branché
+sur aucun étage ; il suffisait de le réclamer.
+
 ## Les dégâts selon la distance
 
 Par défaut on cogne **plus fort de près** : coller à l'ennemi rapporte, le
