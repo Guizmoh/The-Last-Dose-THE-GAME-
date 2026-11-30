@@ -622,6 +622,70 @@ sol, aucune flaque.
 Deux curseurs permettent de doser : *densité des effets d'arme* et *lueur des
 projectiles*.
 
+## L'équilibre : le jeu cessait d'exister à l'étage 2
+
+Mesuré, pas supposé. La puissance du joueur est **géométrique** — chaque
+objet multiplie les dégâts, la cadence ou le nombre de projectiles — alors
+que les PV des ennemis ne suivaient que le numéro de salle (×1,115 par
+salle). Les deux courbes n'ont rien à voir :
+
+| | fin 1A | fin 2A | fin 3A | fin 4B |
+|---|---|---|---|---|
+| DPS du joueur | 30 | 135 | 1 280 | 8 442 |
+| temps pour tuer un dealer | 0,50 s | 0,27 s | **0,07 s** | **0,04 s** |
+| temps pour tuer un colosse | 2,67 s | 1,42 s | 0,36 s | **0,19 s** |
+
+À partir de l'étage 3, tout mourait avant d'avoir fini d'apparaître.
+
+### Les PV suivent la puissance réelle, amortie
+
+Les PV ont désormais **deux termes** : le numéro de salle donne la montée de
+fond (×1,08 par salle), et la **puissance mesurée du joueur** donne le reste,
+amortie à la puissance 0,50. Doubler ses dégâts rend bien les ennemis plus
+durs — mais **×1,41, pas ×2**. Prendre un objet reste un gain net de 40 % ;
+il ne fait simplement plus disparaître le jeu.
+
+| | fin 1A | fin 2A | fin 3A | fin 4B |
+|---|---|---|---|---|
+| temps pour tuer un dealer | 0,56 s | 0,46 s | 0,29 s | 0,29 s |
+| temps pour tuer un colosse | 2,99 s | 2,38 s | 1,47 s | 1,51 s |
+
+On devient **deux fois** plus rapide sur toute une partie, au lieu de douze.
+
+Les PV de base des ennemis, eux, ne bougent presque pas (+1 sur les plus
+fragiles seulement) : le problème n'était pas le début de partie, c'était ce
+qui arrive **après les power-ups**.
+
+### Moins de power-ups
+
+Une salle de combat sur trois lâchait une arme ou un objet **en plus** des
+récompenses garanties. Sur la cinquantaine de salles d'une partie, ça faisait
+sept récompenses de rab, et la courbe de puissance en prend chacune en
+multiplicateur. C'est tombé à une sur dix : **20,7 objets et 7,7 armes** en
+fin de partie au lieu de 23 et 10.
+
+Les cœurs et les pilules ne bougent pas : les combats durent plus longtemps,
+donc on encaisse plus, et le +1 PV par salle nettoyée reste le filet.
+
+### Le pilote automatique
+
+Pour tester plusieurs parties sans en jouer vingt à la main, le jeu embarque
+un pilote (`__ld.auto`) et un mode turbo (`__ld.turbo`) qui rejoue seize
+images par image. Il n'est pas bon — c'est voulu, il mesure un joueur moyen.
+Repère utile : avec l'ancien équilibre il mourait à l'étage 1A–1B ; avec le
+nouveau il atteint 2B.
+
+## Les encarts d'explication
+
+Deux polices embarquées en base64 (SIL OFL, voir `assets/fonts/LICENCE.md`) :
+**Oswald** pour les titres, condensée et dure, **Special Elite** pour les
+textes, machine à écrire fatiguée. Les polices système faisaient ressembler
+les encarts à une boîte de dialogue de navigateur.
+
+L'encart n'est plus une boîte de dialogue : c'est un avis punaisé sur
+l'écran, avec les bandes de chantier des barrières de la rue en haut et en
+bas, et la touche **dessinée comme une touche** plutôt qu'écrite en bleu.
+
 ## Les filtres de décor
 
 Le décor porte bien plus de texture que les personnages : briques, pavés,
