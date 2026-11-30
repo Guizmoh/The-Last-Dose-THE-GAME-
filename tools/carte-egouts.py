@@ -42,7 +42,7 @@ def cases(x):
     """moyenne par case de collision"""
     return x[:GH*PAS,:GW*PAS].reshape(GH,PAS,GW,PAS).mean((1,3))
 
-def classe(im):
+def classe(im,sansEau=False):
     a=np.asarray(im).astype(int)
     r,g,b=a[...,0],a[...,1],a[...,2]
     L=.299*r+.587*g+.114*b
@@ -51,6 +51,7 @@ def classe(im):
     eauPx=((g>r+18)&(b>r+10)&(g>60)).astype(float)
     g_=cases(L); r_=cases(r.astype(float)); b_=cases(b.astype(float))
     eau=cases(eauPx)>.45
+    if sansEau:eau=eau&False
     tri=np.sort(g_.ravel())
     pv=tri[int(.26*len(tri))]; pc=tri[int(.74*len(tri))]
     vide=g_<=pv
@@ -62,16 +63,18 @@ def classe(im):
 # Les quatre bouches de porte, en cases. Le jeu ouvre une salle par le
 # milieu de chaque bord : il faut que ces bouches soient libres ET reliees
 # au reste, sinon on entre dans une mare et on ne va nulle part.
-DOORW=48//PAS//1          # demi-largeur d'ouverture, en cases (48 px monde)
+# La salle jouable n'est pas l'image entiere : le jeu borne a x 52->908 et
+# y 72->588 en unites monde, soit en cases (16 px monde par case) :
+RX0,RX1,RY0,RY1=52//16,908//16,72//16,588//16
 def bouches():
-    mx,my=GW//2,GH//2
-    d=3                   # profondeur depuis le bord
-    return [[(y,x) for y in range(0,d) for x in range(mx-3,mx+3)],
-            [(y,x) for y in range(GH-d,GH) for x in range(mx-3,mx+3)],
-            [(y,x) for x in range(0,d) for y in range(my-3,my+3)],
-            [(y,x) for x in range(GW-d,GW) for y in range(my-3,my+3)]]
+    mx,my=(RX0+RX1)//2,(RY0+RY1)//2
+    d=4                   # profondeur depuis le BORD DE LA SALLE, pas de l'image
+    return [[(y,x) for y in range(RY0,RY0+d) for x in range(mx-3,mx+3)],
+            [(y,x) for y in range(RY1-d,RY1)  for x in range(mx-3,mx+3)],
+            [(y,x) for x in range(RX0,RX0+d)  for y in range(my-3,my+3)],
+            [(y,x) for x in range(RX1-d,RX1)  for y in range(my-3,my+3)]]
 
-def relier(bloc,eau):
+def relier(bloc,eau,erode=True):
     """Relie tout le sol en creusant le chemin le moins cher. Pierre = 1,
        eau = 8 : on ouvre une cloison plutot que de combler une mare."""
     cout=np.where(~bloc,0,np.where(eau,8,1)).astype(float)
@@ -81,13 +84,24 @@ def relier(bloc,eau):
     for bo in bouches():
         for y,x in bo:bloc[y,x]=False
     cout=np.where(~bloc,0,np.where(eau,8,1)).astype(float)
-    for _ in range(80):
-        lab,n=nd.label(~bloc)
+    for _ in range(240):
+        # On raisonne sur le sol ERODE d'une case : le heros occupe une
+        #bonne demi-case de chaque cote, et un couloir d'une seule case de
+        #large, que la grille brute declare praticable, ne l'est pas pour
+        #lui. Mesure avant cette erosion : 19 portes injoignables sur 38
+        #salles de la maison, le sol coupe en deux par une cloison qui ne
+        #laissait qu'une case. 
+        passe=nd.binary_erosion(~bloc,np.ones((3,3),bool)) if erode else (~bloc)
+        lab,n=nd.label(passe)
         if n<=1:break
         t=nd.sum(np.ones_like(lab),lab,range(1,n+1))
         # les ilots d'une ou deux cases ne valent pas un couloir : on les ferme
-        petit=[i+1 for i,v in enumerate(t) if v<6]
-        if petit:bloc|=np.isin(lab,petit);cout=np.where(~bloc,0,np.where(eau,8,1));continue
+        petit=[i+1 for i,v in enumerate(t) if v<(14 if erode else 6)]
+        if petit:
+            m0=np.isin(lab,petit)
+            bloc|=nd.binary_dilation(m0,np.ones((3,3),bool)) if erode else m0
+            cout=np.where(~bloc,0,np.where(eau,8,1))
+            continue
         gros=int(np.argmax(t))+1
         # Dijkstra depuis toute la grande zone
         D=np.full((GH,GW),np.inf);prev={}
@@ -108,7 +122,10 @@ def relier(bloc,eau):
         p=cible
         while p in prev:
             y,x=p
-            bloc[max(0,y-1):y+2,max(0,x-1):x+2]=False
+            # cinq cases de large : erodees d'une, il en reste trois, soit
+            # 48 px monde, de quoi passer vraiment
+            r2=2 if erode else 1
+            bloc[max(0,y-r2):y+r2+1,max(0,x-r2):x+r2+1]=False
             p=prev[p]
         cout=np.where(~bloc,0,np.where(eau,8,1))
         perces+=1

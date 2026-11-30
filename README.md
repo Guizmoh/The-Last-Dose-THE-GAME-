@@ -622,6 +622,68 @@ sol, aucune flaque.
 Deux curseurs permettent de doser : *densité des effets d'arme* et *lueur des
 projectiles*.
 
+## L'audit : on ne pouvait pas traverser une salle sur sept
+
+Trois vérifications automatiques ont été écrites, qui rejouent le jeu et le
+mesurent au lieu de l'observer.
+
+**Les sprites** — pour chacune des 21 créatures : les quatre jeux d'images
+existent-ils en quatre poses, et la pose de mort a-t-elle la même carrure que
+la pose vivante ? Une mort deux fois plus petite trahirait une planche mal
+découpée. *Résultat : rien à signaler.*
+
+**Les boîtes de collision** — une boîte plus grande que le dessin bloque dans
+le vide ; une boîte nulle laisse traverser un meuble plein. *Résultat : rien à
+signaler, sur les huit étages.*
+
+**Les passages** — depuis le centre de chaque salle, on inonde le sol avec le
+test de collision du jeu lui-même et on vérifie que chaque porte **qui existe**
+est atteinte. Départ : **222 salles sur 255**. Trente-trois salles où une porte
+était murée pour de bon.
+
+| étage | avant | après |
+|---|---|---|
+| 1A, 1B, 2A, 2B | 0 défaut | 0 |
+| 3A hôpital | 1 | 0 |
+| **3B maison** | **14 à 21** | **0** |
+| 4A | 12 | 0 |
+| 4B | 6 | 0 |
+
+**256 salles sur 256**, tous étages confondus.
+
+### Deux causes, deux correctifs
+
+**Le mobilier en travers des portes.** Les plans de salle sont dessinés à la
+main et praticables, mais le jeu pose *ensuite* du mobilier par-dessus : un lit
+en travers d'une porte coupait la salle en deux. On trace maintenant une voie
+de chaque porte ouverte jusqu'au centre, et tout meuble bloquant qui tombe
+dedans s'en va. Une porte injoignable est pire qu'un meuble manquant. 4A est
+passé de 12 défauts et 56 520 cases de sol isolées à **zéro et zéro**.
+
+**Les murs des cartes importées.** Le chargeur ne dégageait que la *bouche* de
+chaque porte : un mur en travers du milieu de la pièce coupait tout de même la
+salle. Il dégage désormais une **voie entière**, de la porte au centre, et
+seule la part de mur qui tombe dedans s'en va.
+
+Au passage, le détecteur de murs hors ligne raisonne maintenant sur le sol
+**érodé d'une case** : le héros occupe une bonne demi-case de chaque côté, et
+un couloir d'une seule case que la grille déclarait praticable ne l'était pas
+pour lui. Les maisons avaient jusqu'à **neuf zones de sol séparées**.
+
+L'eau des égouts, elle, reste bloquée : 56 cases franchissables sur 829.
+
+## Les portes verrouillées
+
+Dans l'éditeur, chaque porte a trois états au lieu de deux :
+
+- **ouverte** — elle suit la règle du jeu, fermée pendant la vague ;
+- **verrouillée** — murée **tant que la salle n'est pas nettoyée**, puis elle
+  s'ouvre : de quoi forcer un passage ;
+- **murée** — elle n'existe pas, même la salle finie.
+
+Celle par laquelle on entre reste toujours praticable : on ne s'enferme pas
+par accident.
+
 ## Le sol ne saute plus quand on touche au contraste
 
 Le décor au sol d'une salle — taches, journaux, tapis — était tiré au hasard
