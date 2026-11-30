@@ -168,7 +168,7 @@ addEventListener('resize',resize);resize();
 const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* ---------- RÉGLAGES (game feel) ---------- */
-const DEF={speed:250,accel:13,friction:17,rate:5.1,tearSpeed:430,range:.6,inherit:.85,tearSize:1,aim:'4',kb:140,shake:0,hitstop:1,kick:.5,fx:1,glow:1,vign:.85,move:'classique',rattrap:1,contour:1,rendu:1,punch:.65,net:.55,hd:1,cerne:1,arme:1,volt:1,heros:1.25,dmgX:1,god:0,useEd:0,useEdF:0,hitbox:0,enemySpeed:1,density:1,bulletSpeed:1,focus:0,showHit:1};
+const DEF={speed:250,accel:13,friction:17,rate:5.1,tearSpeed:430,range:.6,inherit:.85,tearSize:1,aim:'4',kb:140,shake:0,hitstop:1,kick:.5,fx:1,glow:1,vign:.85,filtre:0,move:'classique',rattrap:1,contour:1,rendu:1,punch:.65,net:.55,hd:1,cerne:1,arme:1,volt:1,heros:1.25,dmgX:1,god:0,useEd:0,useEdF:0,hitbox:0,enemySpeed:1,density:1,bulletSpeed:1,focus:0,showHit:1};
 /* ---------- SENSATIONS DE DEPLACEMENT ----------
    accel et friction sont des taux exponentiels : la vitesse rejoint sa cible
    a 1-e^(-taux*dt). Plus le taux est haut, plus le demarrage et l'arret sont
@@ -199,6 +199,87 @@ RENDU=T.rendu===undefined?1:T.rendu;resize();
 function saveT(){try{localStorage.setItem('larmes-T',JSON.stringify(T));}catch(e){}
   const r=T.rendu===undefined?1:T.rendu;
   if(r!==RENDU){RENDU=r;RSCAP=3;resize();}}
+/* ---------- FILTRES DE DECOR ----------
+   Le decor porte beaucoup plus de texture que les personnages : briques,
+   paves, mousse, salissures. A l'ecran, ca noie les ennemis et les balles.
+   Ces filtres aplatissent le FOND et lui seul — heros, ennemis, projectiles
+   sont dessines apres, donc ils ressortent nets sur un decor calme.
+
+   Le cout est paye une fois par salle, quand le decor est cuit dans son
+   tampon, pas a chaque image : on peut donc se permettre du pixel a pixel. */
+const FILTRES=[
+ ['Aucun',    'le decor tel qu\'il est peint'],
+ ['Aplat',    'couleurs par paliers : la texture devient des a-plats'],
+ ['Contrasté','noirs plus noirs, clairs plus clairs, couleurs plus franches'],
+ ['Encre',    'a-plats + contour sombre sur les arêtes, façon bande dessinée'],
+ ['Estompé',  'decor desature et assombri : tout le reste ressort']
+];
+function filtreDecor(cv2,mode){
+  if(!mode)return;
+  const w=cv2.width,h=cv2.height,g=cv2.getContext('2d');
+  let d;try{d=g.getImageData(0,0,w,h);}catch(e){return;}
+  const a=d.data,N=w*h;
+  const borne=v=>v<0?0:v>255?255:v;
+  const pal=(v,k)=>Math.round(v*(k-1)/255)*255/(k-1);
+  /* Un flou de 3x3 avant la mise en paliers. Sans lui, la texture oscille
+     autour d'une limite de palier et on obtient du poivre et sel au lieu
+     d'a-plats — et, pour le mode encre, un contour qui suit le grain au
+     lieu de suivre les formes. C'est aussi, en soi, le "moins de detail"
+     recherche. */
+  const flou=(src,passes)=>{
+    let A=src,B=new Float32Array(N);
+    for(let p=0;p<passes;p++){
+      for(let y=0;y<h;y++){const o=y*w;
+        for(let x=0;x<w;x++){
+          const l=x?A[o+x-1]:A[o],r=x<w-1?A[o+x+1]:A[o+w-1];
+          B[o+x]=(l+A[o+x]*2+r)*.25;}}
+      for(let x=0;x<w;x++)
+        for(let y=0;y<h;y++){
+          const u=y?B[(y-1)*w+x]:B[x],v=y<h-1?B[(y+1)*w+x]:B[(h-1)*w+x];
+          A[y*w+x]=(u+B[y*w+x]*2+v)*.25;}
+    }
+    return A;
+  };
+  const L=new Float32Array(N);
+  for(let p=0,i2=0;p<N;p++,i2+=4)L[p]=.299*a[i2]+.587*a[i2+1]+.114*a[i2+2];
+
+  if(mode===1||mode===3){
+    /* On met en paliers la LUMINANCE, pas chaque canal : quantifier le
+       rouge, le vert et le bleu separement faisait virer les gris sombres
+       au magenta. En decalant les trois canaux du meme ecart, la teinte
+       est conservee et seule la lumiere devient des marches. */
+    const k=mode===3?5:6,sat=mode===3?1.26:1.16;
+    const Lf=flou(L.slice(),mode===3?2:1),Lq=new Float32Array(N);
+    for(let p=0;p<N;p++)Lq[p]=pal(Lf[p],k);
+    for(let p=0,i2=0;p<N;p++,i2+=4)
+      for(let c=0;c<3;c++)a[i2+c]=borne(Lq[p]+(a[i2+c]-L[p])*sat);
+    if(mode===3){
+      /* Le contour suit les limites des a-plats, pas le grain : on compare
+         des luminances DEJA mises en paliers et lissees, donc une arete
+         vaut au moins une marche entiere. */
+      const seuil=255/(k-1)*.75;
+      for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){
+        const p=y*w+x;
+        if(Math.abs(Lq[p]-Lq[p+1])>=seuil||Math.abs(Lq[p]-Lq[p+w])>=seuil){
+          const i2=p*4;a[i2]*=.34;a[i2+1]*=.34;a[i2+2]*=.40;}}
+    }
+  }else if(mode===2){
+    // courbe en S : le milieu s'ecarte vers le noir ou vers le blanc
+    const T2=new Uint8Array(256);
+    for(let v=0;v<256;v++){const x=v/255;T2[v]=borne(255*(x*x*(3-2*x)*.82+x*.18));}
+    for(let p=0,i2=0;p<N;p++,i2+=4)
+      for(let c=0;c<3;c++)a[i2+c]=T2[borne(Math.round(L[p]+(a[i2+c]-L[p])*1.18))|0];
+  }else if(mode===4){
+    /* Le decor recule : peu d'ecart entre clair et sombre, peu de couleur,
+       et un voile. Rien ne disparait, mais plus rien n'attire l'oeil — tout
+       ce qui bouge est dessine par-dessus. */
+    const Lf=flou(L.slice(),1);
+    for(let p=0,i2=0;p<N;p++,i2+=4){
+      const Lp=pal(Lf[p],7)*.64+24;
+      for(let c=0;c<3;c++)a[i2+c]=borne(Lp+(a[i2+c]-L[p])*.42);}
+  }
+  g.putImageData(d,0,0);
+}
 const SL=[
  ['Joueur'],
  ['speed','Vitesse',120,420,5],
@@ -221,6 +302,7 @@ const SL=[
  ['glow','Lueur des projectiles',0,2,.1],
  ['vign','Vignette et lumière',0,1.4,.05],
  ['contour','Contour des salles',0,1,1],
+ ['filtre'],
  ['Image'],
  ['rendu'],
  ['punch','Contraste du décor',0,1.5,.05],
@@ -264,6 +346,14 @@ function buildPanel(){
                :'ancien rendu 480×320, pour les machines lentes';
         b.onclick=()=>{T.rendu=v;saveT();buildPanel();};seg.appendChild(b);
       });
+    }else if(s[0]==='filtre'){
+      row.innerHTML='<label><span>Filtre de décor</span></label><div class="seg"></div>';
+      const seg=row.querySelector('.seg');
+      FILTRES.forEach(([t,d],v)=>{
+        const b=document.createElement('button');b.textContent=t;
+        if((T.filtre|0)===v)b.className='on';b.title=d;
+        b.onclick=()=>{T.filtre=v;saveT();buildPanel();majDecor();};seg.appendChild(b);
+      });
     }else if(s[0]==='aim'){
       row.innerHTML='<label><span>Directions de tir</span></label><div class="seg"></div>';
       const seg=row.querySelector('.seg');
@@ -286,6 +376,13 @@ function buildPanel(){
 }
 buildPanel();
 let paused=false;
+/* La carte d'explication : tant qu'elle est a l'ecran, le jeu est fige.
+   Elle ne sert qu'une fois dans la vie du joueur, d'ou le drapeau garde
+   dans le navigateur. */
+let carte=null;
+let TUTOR=false;
+try{TUTOR=localStorage.getItem('larmes-tuto-roulade')==='1';}catch(e){}
+function tutoVu(){TUTOR=true;try{localStorage.setItem('larmes-tuto-roulade','1');}catch(e){}}
 /* ---------- BAC A SABLE ----------
    Construit a l'ouverture du panneau : a ce moment-la tout le jeu est defini
    (buildPanel(), lui, tourne avant WEAPONS et ITEMS).                      */
@@ -517,6 +614,7 @@ addEventListener('keydown',e=>{
     if(e.code==='ArrowDown'&&edPousser(0,pas)){e.preventDefault();return;}
   }
   if(paused)return;
+  if(carte){carte=null;tutoVu();if(e.code==='Space'&&P)P.rollWant=true;e.preventDefault();return;}
   if(state==='play'&&P&&e.code==='Space'){P.rollWant=true;return;}
   if(state==='play'&&P&&e.code==='KeyE'){jetBombe();return;}
   if(state==='dead'||state==='end'){if(deathT>.8&&['KeyR','Enter','Space'].includes(e.code))state='title';return;}
@@ -532,6 +630,7 @@ function toCv(e){const b=cv.getBoundingClientRect();return{x:(e.clientX-b.left)/
 addEventListener('pointerdown',e=>{
   if(ED.on){if(e.target.closest&&e.target.closest('#ed'))return;const q=toCv(e);edDown(q.x,q.y,e.button===2);return;}
   if(paused||(e.target.closest&&e.target.closest('#gear,#panel')))return;
+  if(carte){carte=null;tutoVu();return;}
   initAudio();const p=toCv(e);
   if(e.pointerType!=='mouse')isTouch=true;
   if(state==='dead'||state==='end'){if(deathT>.8)state='title';return;}
@@ -1768,6 +1867,10 @@ function buildRoomGfx(){
     dctx.globalAlpha=.8;dctx.drawImage(HPI,r[0],r[1],r[2],r[3],Math.round(rnd(R.x+60,R.r-160)/2)*2,Math.round((Math.random()<.5?rnd(R.y+130,R.y+170):rnd(R.b-200,R.b-160))/2)*2,r[2]*PX,r[3]*PX);dctx.globalAlpha=1;}
   for(let i=0,n=3+Math.floor(Math.random()*4);i<n;i++)stain(Math.floor(Math.random()*4),rnd(R.x+40,R.r-40),rnd(R.y+40,R.b-40),rnd(0,6.28),rnd(.4,.8),.55);
   {const vg=g.createRadialGradient(R.cx,R.cy,170,R.cx,R.cy,560);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.45)');g.fillStyle=vg;g.fillRect(0,0,W,H);}
+  /* Le filtre passe ici : apres tout ce qui compose le fond, avant que les
+     tranches de premier plan n'en soient decoupees, pour qu'elles portent
+     le meme traitement et que la couture ne se voie pas. */
+  filtreDecor(fc,T.filtre|0);
   if(!room.st&&Math.random()<.4){const ex=RM.hp.props.exit.r,sd=pick(Object.keys(cur?cur.n:{t:1}).filter(k=>k==='t')||['t']);if(sd)g.drawImage(HPI,ex[0],ex[1],ex[2],ex[3],R.cx+70,18,ex[2]*PX,ex[3]*PX);}
   // rectangles de premier plan definis dans l'editeur
   if(cur&&cur.edRoom&&(cur.edRoom.fgs||[]).length){
@@ -2342,7 +2445,24 @@ function ring(x,y,n,spd,off,k){
     if(n>=7&&ecartAng(a,g)<d)continue;
     shootE(x,y,a,spd,k);}
 }
-function fan(x,y,ang,n,spread,spd,k){n=Math.max(1,Math.round(n*Math.sqrt(dns())));for(let i=0;i<n;i++)shootE(x,y,ang+(n>1?(i/(n-1)-.5)*spread:0),spd,k);}
+/* L'eventail etait le seul motif sans porte : les anneaux, les rosaces et
+   les murs avaient leur couloir depuis longtemps, pas lui. Treize balles
+   sur 2,2 rad en pleine face, c'etait un mur qu'on ne passait qu'en ayant
+   de la chance. On en retire donc un cran (trois si la salve est tres
+   fournie), a une place qui tourne d'une salve a l'autre : on passe, mais
+   jamais au meme endroit deux fois de suite. Les petites salves, elles, ne
+   changent pas : a cinq balles bien ecartees, il y a deja de la place. */
+function fan(x,y,ang,n,spread,spd,k){
+  n=Math.max(1,Math.round(n*Math.sqrt(dns())));
+  let saut=-1,larg=0;
+  if(n>=7&&spread>=1){
+    const t=trou()/6.2832;
+    saut=1+Math.floor(((t%1)+1)%1*(n-2));
+    larg=n>=11?1:0;}
+  for(let i=0;i<n;i++){
+    if(saut>=0&&Math.abs(i-saut)<=larg)continue;
+    shootE(x,y,ang+(n>1?(i/(n-1)-.5)*spread:0),spd,k);}
+}
 function aimAt(x,y){const h=hb();return Math.atan2(h.y-y,h.x-x);}
 function clearBullets(x,y,rad){for(let i=eproj.length-1;i>=0;i--){const b=eproj[i];if(rad<0||Math.hypot(b.x-x,b.y-y)<rad){burst(b.x,b.y,3,'#e7c6ff',60,.25,2);eproj.splice(i,1);}}}
 function hurt(dmg,sx,sy){
@@ -3268,7 +3388,7 @@ function updParts(dt){
 const BOSSMODES=new Set(['arc','bloom','bombs','burst','charm','chase','clouds',
  'crisis','cross','crossfire','decoys','empty','fan','faux','heal','healzone',
  'heartbeat','leap','mimic','minefield','morsure','multiring','rain','ring',
- 'seisme','shield','spiral','suck','summon','syrfan','teargas','teleport',
+ 'seisme','shield','spiral','suck','summon','syrfan','teargas','teleport','tuto',
  'wallpass','whiteout']);
 const BOSSDEF={
  manque:{name:'LE MANQUE',sub:'Il accélère sans cesse · ses crises brouillent tes commandes',img:'b_manqueB',hp:300,seq:['chase','crisis','summon:m1','chase','syrfan','crisis','leap'],rage:'Il ne te lâche plus…'},
@@ -3288,9 +3408,9 @@ const BOSSDEF={
   seq:['morsure','leap','morsure','fan','morsure','bloom','leap','morsure','ring','morsure'],
   rage:'Elle a senti ton sang.'},
  videOLD:{name:'LE VIDE',sub:"Ce qu'il reste quand tu t'effaces",img:'b_od',hp:540,seq:['whiteout','crossfire','spiral','wallpass','multiring','clouds','fan','summon:ghost','minefield','heartbeat'],rage:'Tout devient blanc…'},
- cmd:{name:'LE COMMANDANT',sub:'La répression · Phase 2 : il retire son casque',img:'b_cmd2',hp:230,seq:['arc','teargas','summon:police','shield','arc','teargas','shield'],rage:'Il retire son casque…'},
+ cmd:{name:'LE COMMANDANT',sub:'La répression · Phase 2 : il retire son casque',img:'b_cmd2',hp:230,doux:1,seq:['arc','teargas','summon:police','shield','arc','teargas','shield'],rage:'Il retire son casque…'},
  vieux:{name:'LE VIEUX',sub:'Deux pistolets · Il ne recule pas d\u2019un pas',
-  img:'b_voice',cr:'cmdt',duo:1,hp:260,
+  img:'b_voice',cr:'cmdt',duo:1,hp:260,tuto:1,
   seq:['fan','arc','fan','ring','burst','fan','cross','arc','fan','burst'],
   rage:'Tu crois que j\u2019ai peur de toi ?'},
  surv:{name:'LA SURVEILLANTE',sub:'Chef de service · elle te soigne de force',img:'b_soeur2',hp:300,
@@ -3353,8 +3473,11 @@ function bossPose(e){
 function updBoss(e,dt){
   e.t+=dt;e.flash=Math.max(0,e.flash-dt);e.sq=Math.max(0,(e.sq||0)-dt*7);
   e.mt=(e.mt||0)+dt;if(e.pm!==e.mode){e.pm=e.mode;e.mt=0;}
-  const D=e.def,p2=e.hp<e.max*.5;e.ft=(e.ft||0)+dt;
-  const spd=(p2?1.35:1)*(D===BOSSDEF.dose?Math.min(1.8,1+e.ft/70):1)*(D===BOSSDEF.manque?Math.min(1.7,1+e.ft/60):1);
+  /* Phase 2 : certains boss arrivent tot dans la partie. `doux` leur evite
+     de doubler leur densite d'un coup — ils accelerent a peine et tirent
+     comme en phase 1. Le Commandant est le premier concerne. */
+  const D=e.def,p2=e.hp<e.max*.5,doux=D.doux?1:0,p2d=p2&&!doux;e.ft=(e.ft||0)+dt;
+  const spd=(p2?(doux?1.12:1.35):1)*(D===BOSSDEF.dose?Math.min(1.8,1+e.ft/70):1)*(D===BOSSDEF.manque?Math.min(1.7,1+e.ft/60):1);
   const[bw,bh]=bossDims(e);e.hcy=e.y+10-e.z-bh*PX/2;e.hr=Math.min(bw,bh)*PX*.38;
   if(p2&&e.ph===1){e.ph=2;e.mode='rage';e.st=1.2;shake=Math.max(shake,14);flashWhite=.5;SFX.die();burst(e.x,e.hcy,40,'#8a8790',260,.8,4);clearBullets(0,0,-1);banner={n:D.rage,d:'',t:2};}
   const cx=e.x,cy=e.hcy,h=hb();
@@ -3379,39 +3502,51 @@ function updBoss(e,dt){
     else{const v=Math.min(d,70*spd*T.enemySpeed*dt);e.x+=dx/d*v;e.y+=dy/d*v;}
     // pression de fond : des l'etage 2, le boss tire meme en repositionnement
     if(floorL>=1||p2){e.amb=(e.amb||0)-dt;
-      if(e.amb<=0){e.amb=Math.max(.26,(p2?.48:.72)/spd);
-        fan(cx,cy,aimAt(cx,cy),p2?3:2,.45,120,'orb');}}
+      if(e.amb<=0){e.amb=Math.max(.26,(p2d?.48:.72)/spd);
+        fan(cx,cy,aimAt(cx,cy),p2d?3:2,.45,120,'orb');}}
     e.at-=dt;
-    if(e.at<=0){let m=D.seq[e.seq++%D.seq.length];e.sumT=null;if(m.startsWith('summon:')){e.sumT=m.slice(7);m='summon';}
+    if(e.at<=0){let m;
+      if(D.tuto&&!TUTOR&&!e.tutoV&&e.ph===1&&e.seq>=1){m='tuto';e.tutoV=1;}
+      else m=D.seq[e.seq++%D.seq.length];
+      e.sumT=null;if(m.startsWith('summon:')){e.sumT=m.slice(7);m='summon';}
       if(!BOSSMODES.has(m))m='fan';
       e.mode=m;e.st=0;e.cnt=0;e.sf=0;
-      if(m==='spiral'){e.st=p2?3.2:2.6;e.sa=Math.random()*6.28;}
+      if(m==='spiral'){e.st=p2d?3.2:2.6;e.sa=Math.random()*6.28;}
       if(m==='leap'){e.st=.85;e.lx=clamp(P.x,R.x+60,R.r-60);e.ly=clamp(P.y,R.y+60,R.b-40);e.ox=e.x;e.oy=e.y;SFX.charge();}
-      if(m==='fan')e.cnt=p2?5:3;
-      if(m==='faux'){e.cnt=p2?4:3;e.sf=.2;}
-      if(m==='seisme'){e.cnt=p2?3:2;e.st=1.4;e.sf=.25;}
+      if(m==='fan')e.cnt=p2d?5:3;
+      if(m==='faux'){e.cnt=p2d?4:3;e.sf=.2;}
+      if(m==='seisme'){e.cnt=p2d?3:2;e.st=1.4;e.sf=.25;}
       if(m==='morsure'){e.st=.9;e.mordu=0;SFX.charge();}
-      if(m==='multiring')e.cnt=p2?3:2;
-      if(m==='syrfan')e.cnt=p2?5:3;
-      if(m==='heartbeat')e.cnt=p2?6:4;
+      if(m==='multiring')e.cnt=p2d?3:2;
+      if(m==='syrfan')e.cnt=p2d?5:3;
+      if(m==='heartbeat')e.cnt=p2d?6:4;
       if(m==='chase')e.st=2.6;
-      if(m==='wallpass')e.cnt=p2?4:3;
-      if(m==='bloom')e.cnt=p2?4:3;
-      if(m==='crossfire'){e.st=p2?3.4:2.8;e.sa=Math.random()*6.28;}
-      if(m==='minefield')e.cnt=p2?4:3;
-      if(m==='mimic')e.cnt=p2?5:3;
-      if(m==='arc')e.cnt=p2?5:3;
-      if(m==='burst')e.cnt=p2?10:7;
-      if(m==='cross')e.cnt=p2?5:3;
+      if(m==='wallpass')e.cnt=p2d?4:3;
+      if(m==='bloom')e.cnt=p2d?4:3;
+      if(m==='crossfire'){e.st=p2d?3.4:2.8;e.sa=Math.random()*6.28;}
+      if(m==='minefield')e.cnt=p2d?4:3;
+      if(m==='mimic')e.cnt=p2d?5:3;
+      if(m==='arc')e.cnt=p2d?5:3;
+      /* La lecon de roulade. On fige l'ecran, on explique, puis on envoie
+         une salve VOLONTAIREMENT sans trou : la seule sortie est de rouler
+         a travers. Elle ne tombe qu'une fois, au premier boss rencontre. */
+      if(m==='tuto'){e.st=0;e.cnt=0;SFX.charge();
+        carte={t:'LA ROULADE',
+          l:['Cette salve-là n’a pas de trou.',
+             'Roule à travers : pendant la roulade, tu es invincible.'],
+          k:isTouch?'Double-tape une direction pour rouler'
+                   :'ESPACE  —  ou double-tape une direction'};}
+      if(m==='burst')e.cnt=p2d?10:7;
+      if(m==='cross')e.cnt=p2d?5:3;
       if(m==='heal'){e.st=1.2;SFX.charge();}
       if(m==='shield'){e.st=.6;const a=Math.atan2(P.y-e.y,P.x-e.x);e.dx=Math.cos(a);e.dy=Math.sin(a);SFX.charge();}
-      if(m==='teargas'||m==='bombs'){for(let i=0;i<(p2?5:3);i++){const tx=i?rnd(R.x+60,R.r-60):P.x,ty=i?rnd(R.y+60,R.b-40):P.y;
-          lobs.push({x0:e.x,y0:e.hcy,x1:clamp(tx,R.x+20,R.r-20),y1:clamp(ty,R.y+20,R.b-20),t:0,d:.9,kind:m==='teargas'?'gas':'bomb'});}SFX.spit();e.mode='idle';e.at=1.6/(p2?1.35:1);}
+      if(m==='teargas'||m==='bombs'){for(let i=0;i<(p2d?5:3);i++){const tx=i?rnd(R.x+60,R.r-60):P.x,ty=i?rnd(R.y+60,R.b-40):P.y;
+          lobs.push({x0:e.x,y0:e.hcy,x1:clamp(tx,R.x+20,R.r-20),y1:clamp(ty,R.y+20,R.b-20),t:0,d:.9,kind:m==='teargas'?'gas':'bomb'});}SFX.spit();e.mode='idle';e.at=1.6/(p2d?1.35:1);}
       if(m==='healzone'){zones.push({x:e.x,y:e.y,t:0,d:4.5,r:110});for(const q of enemies)if(q!==e&&!q.boss&&Math.random()<.5)zones.push({x:q.x,y:q.y,t:0,d:3,r:70});e.mode='idle';e.at=1.2;}
       if(m==='charm'){P.slow=2;shake=Math.max(shake,6);banner={n:'Charme',d:'Tu es ralenti',t:1.6};for(let i=0;i<20;i++)parts.push({x:P.x+rnd(-30,30),y:P.y-rnd(0,50),vx:rnd(-30,30),vy:-60,life:.8,max:.8,col:'#ff7ab8',size:3});fan(e.x,e.hcy,aimAt(e.x,e.hcy),7,1.4,120,'orb');e.mode='idle';e.at=1.3;}
-      if(m==='rain'){for(let i=0;i<(p2?20:13);i++)rains.push({x:clamp(P.x+rnd(-200,200),R.x+20,R.r-20),y:clamp(P.y+rnd(-140,140),R.y+20,R.b-20),t:-i*.07,d:.9});SFX.charge();e.mode='idle';e.at=2;}
+      if(m==='rain'){for(let i=0;i<(p2d?20:13);i++)rains.push({x:clamp(P.x+rnd(-200,200),R.x+20,R.r-20),y:clamp(P.y+rnd(-140,140),R.y+20,R.b-20),t:-i*.07,d:.9});SFX.charge();e.mode='idle';e.at=2;}
       if(m==='suck')e.st=2.2;
-      if(m==='decoys'){for(let i=0;i<(p2?3:2);i++){const f=mk('decoy',rnd(R.x+90,R.r-90),rnd(R.y+90,R.y+R.h*.55));f.dk=D.img;enemies.push(f);}e.mode='idle';e.at=1.2;}
+      if(m==='decoys'){for(let i=0;i<(p2d?3:2);i++){const f=mk('decoy',rnd(R.x+90,R.r-90),rnd(R.y+90,R.y+R.h*.55));f.dk=D.img;enemies.push(f);}e.mode='idle';e.at=1.2;}
       if(m==='crisis'){P.slow=1.6;shake=Math.max(shake,10);flashRed=.4;banner={n:'Crise',d:'Tu es ralenti',t:1.6};SFX.die();ring(e.x,e.hcy,14,100,0,'orb');e.mode='idle';e.at=1.4;}
       if(m==='teleport'){e.st=.5;}
       if(m==='empty'){if(props.length){const p=props.splice(Math.floor(Math.random()*props.length),1)[0];burst(p.x,p.y-p.h/2,30,'#e8e8e8',180,.7,4);}e.mode='idle';e.at=.8;}
@@ -3421,7 +3556,7 @@ function updBoss(e,dt){
   }else if(e.mode==='faux'){
     e.sf-=dt;
     if(e.sf<=0){e.sf=.42/spd;
-      const a0=aimAt(cx,cy),sens=(e.cnt%2)?1:-1,N=p2?13:9;
+      const a0=aimAt(cx,cy),sens=(e.cnt%2)?1:-1,N=p2d?13:9;
       for(let i=0;i<N;i++){const a=a0+sens*(-.85+1.7*i/(N-1));
         shootE(cx+Math.cos(a)*26,cy+Math.sin(a)*26,a,210+i*6,'orb');}
       fxBurst(cx+Math.cos(a0)*40,cy+Math.sin(a0)*40,.6);
@@ -3433,10 +3568,10 @@ function updBoss(e,dt){
     e.st-=dt;
     if(e.sf<=0&&e.cnt>0){e.sf=.55/spd;e.cnt--;
       shake=Math.max(shake,11);SFX.hit();hitstop=Math.max(hitstop,.05);
-      ring(cx,e.y-6,p2?20:14,120,Math.random()*6.28,'orb');
+      ring(cx,e.y-6,p2d?20:14,120,Math.random()*6.28,'orb');
       burst(e.x,e.y,22,'#ff9a3a',230,.5,3);
       // trois colonnes qui poussent vers le joueur
-      for(let i=0;i<(p2?4:3);i++){
+      for(let i=0;i<(p2d?4:3);i++){
         const d=90+i*86,a=aimAt(cx,cy);
         rains.push({x:clamp(e.x+Math.cos(a)*d,R.x+30,R.r-30),
                     y:clamp(e.y+Math.sin(a)*d,R.y+30,R.b-30),t:-i*.16,d:.75});}
@@ -3450,27 +3585,27 @@ function updBoss(e,dt){
     if(e.st>.35){const v=240*spd*dt;e.x+=Math.cos(a)*v;e.y+=Math.sin(a)*v*.7;
       e.x=clamp(e.x,R.x+70,R.r-70);e.y=clamp(e.y,R.y+70,R.b-50);}
     else if(!e.mordu){e.mordu=1;
-      fan(cx,cy,a,p2?7:5,.7,260,'orb');
+      fan(cx,cy,a,p2d?7:5,.7,260,'orb');
       burst(cx+Math.cos(a)*30,cy+Math.sin(a)*30,16,'#ff7a1a',220,.4,3);
       SFX.kill();shake=Math.max(shake,7);e.sq=1;}
     if(e.st<=0){e.mordu=0;done(1.1);}
   }else if(e.mode==='fan'){
-    e.sf-=dt;if(e.sf<=0){e.sf=.32/spd;const a=aimAt(cx,cy);fan(cx,cy,a,p2?7:5,1.1,150,'orb');if(p2)fan(cx,cy,a,4,.5,210,'pill');SFX.spit();e.cnt--;e.sq=1;}
+    e.sf-=dt;if(e.sf<=0){e.sf=.32/spd;const a=aimAt(cx,cy);fan(cx,cy,a,p2d?7:5,1.1,150,'orb');if(p2)fan(cx,cy,a,4,.5,210,'pill');SFX.spit();e.cnt--;e.sq=1;}
     if(e.cnt<=0)done(1.3);
   }else if(e.mode==='spiral'){
     e.st-=dt;e.sf-=dt;
-    if(e.sf<=0){e.sf=.075/Math.sqrt(dns());const arms=p2?6:4;e.sa+=p2?.21:.17;for(let i=0;i<arms;i++)shootE(cx,cy,e.sa+i*6.2832/arms,115,'orb');}
+    if(e.sf<=0){e.sf=.075/Math.sqrt(dns());const arms=p2d?6:4;e.sa+=p2d?.21:.17;for(let i=0;i<arms;i++)shootE(cx,cy,e.sa+i*6.2832/arms,115,'orb');}
     if(e.st<=0)done(1.2);
   }else if(e.mode==='wallpass'){
     e.sf-=dt;if(e.sf<=0){e.sf=.85/spd;wall(pick(['t','b','l','r']),130,'orb');SFX.spit();e.sq=1;e.cnt--;}
     if(e.cnt<=0)done(1.4);
   }else if(e.mode==='bloom'){
-    e.sf-=dt;if(e.sf<=0){e.sf=.5/spd;flower(cx,cy,p2?7:5,3,125,Math.random()*6.28,'orb');SFX.spit();e.sq=1;e.cnt--;}
+    e.sf-=dt;if(e.sf<=0){e.sf=.5/spd;flower(cx,cy,p2d?7:5,3,125,Math.random()*6.28,'orb');SFX.spit();e.sq=1;e.cnt--;}
     if(e.cnt<=0)done(1.3);
   }else if(e.mode==='crossfire'){
     e.st-=dt;e.sf-=dt;
     if(e.sf<=0){e.sf=.1/Math.sqrt(dns());e.sa+=.19;
-      const arms=p2?4:3;
+      const arms=p2d?4:3;
       for(let i=0;i<arms;i++){shootE(cx,cy,e.sa+i*6.2832/arms,110,'orb',{turn:.9});shootE(cx,cy,-e.sa+i*6.2832/arms,110,'orb',{turn:-.9});}}
     if(e.st<=0)done(1.3);
   }else if(e.mode==='minefield'){
@@ -3485,7 +3620,7 @@ function updBoss(e,dt){
     e.sf-=dt;if(e.sf<=0){e.sf=.42/spd;fan(cx,cy,aimAt(cx,cy),5,1,190,'syr');e.cnt--;SFX.shoot();}
     if(e.cnt<=0)done(1.2);
   }else if(e.mode==='heartbeat'){
-    e.sf-=dt;if(e.sf<=0){e.sf=p2?.4:.55;ring(cx,cy,16,95,e.cnt%2?.2:0,'orb');e.sq=1;shake=Math.max(shake,3);SFX.charge();e.cnt--;}
+    e.sf-=dt;if(e.sf<=0){e.sf=p2d?.4:.55;ring(cx,cy,16,95,e.cnt%2?.2:0,'orb');e.sq=1;shake=Math.max(shake,3);SFX.charge();e.cnt--;}
     if(e.cnt<=0)done(1.3);
   }else if(e.mode==='clouds'){
     const pts=[[P.x,P.y],[rnd(R.x+60,R.r-60),rnd(R.y+60,R.b-40)],[rnd(R.x+60,R.r-60),rnd(R.y+60,R.b-40)]];if(p2)pts.push([rnd(R.x+60,R.r-60),rnd(R.y+60,R.b-40)]);
@@ -3495,11 +3630,28 @@ function updBoss(e,dt){
     e.sf-=dt;if(e.sf<=0){e.sf=.22;shootE(cx,cy,Math.atan2(-dy,-dx)+rnd(-.6,.6),60,'orb');}
     if(e.st<=0){e.tx=e.x;e.ty=e.y;done(1.1);}
   }else if(e.mode==='ring'){ring(cx,cy,20,110,0,'orb');ring(cx,cy,20,70,.16,'orb');shake=Math.max(shake,6);SFX.hit();done(1.4);}
-  else if(e.mode==='hands'){for(let i=0;i<(p2?3:2);i++)enemies.push(mk('hand',rnd(R.x+60,R.r-60),rnd(R.y+80,R.b-40)));done(1.4);}
-  else if(e.mode==='whiteout'){flashWhite=.8;SFX.die();ring(cx,cy,p2?36:28,70,Math.random()*6.28,'tear');done(1.6);}
+  else if(e.mode==='hands'){for(let i=0;i<(p2d?3:2);i++)enemies.push(mk('hand',rnd(R.x+60,R.r-60),rnd(R.y+80,R.b-40)));done(1.4);}
+  else if(e.mode==='whiteout'){flashWhite=.8;SFX.die();ring(cx,cy,p2d?36:28,70,Math.random()*6.28,'tear');done(1.6);}
   else if(e.mode==='arc'){
-    e.sf-=dt;if(e.sf<=0){e.sf=.38/spd;fan(cx,cy,aimAt(cx,cy)+(e.cnt%2?.12:-.12),p2?13:9,2.2,210,'slug');e.cnt--;SFX.shoot();}
+    e.sf-=dt;if(e.sf<=0){e.sf=.38/spd;fan(cx,cy,aimAt(cx,cy)+(e.cnt%2?.12:-.12),p2d?13:9,2.2,210,'slug');e.cnt--;SFX.shoot();}
     if(e.cnt<=0)done(1.2);
+  /* TUTO — la salve sans porte. Quarante balles en cercle serre autour du
+     joueur, qui se referment lentement : a cet espacement on ne passe pas
+     entre deux, et reculer ne sert a rien. Il faut rouler. */
+  }else if(e.mode==='tuto'){
+    if(!e.cnt){e.cnt=1;e.st=1.6;
+      /* Le cercle est recentre pour tenir dans la salle : sinon la moitie
+         des balles naissait dans un mur et il restait une sortie. A 34
+         balles sur 150 px de rayon il reste 20 px entre deux, pour un
+         heros qui en fait 26 : on ne passe pas, meme en diagonale. */
+      const h=hb(),ra=150,
+        cx2=clamp(h.x,R.x+ra+12,R.r-ra-12),
+        cy2=clamp(h.y,R.y+ra+12,R.b-ra-12);
+      for(let i=0;i<34;i++){const a=i*6.2832/34;
+        shootE(cx2+Math.cos(a)*ra,cy2+Math.sin(a)*ra,a+Math.PI,92,'orb');}
+      SFX.spit();e.sq=1;}
+    e.st-=dt;
+    if(e.st<=0)done(2.2);
   /* BURST — les deux pistolets du Vieux, en rafale alternee. Un canon puis
      l'autre, decales de 12 px comme ses impacts de bouche : on voit d'ou
      part chaque balle. Rapide, droit, peu d'ouverture : c'est la phase ou
@@ -3523,7 +3675,7 @@ function updBoss(e,dt){
       const a=aimAt(cx,cy),ec=.36+(e.cnt%2)*.1;
       for(const sd of[-1,1]){
         const ox=-Math.sin(a)*sd*12,oy=Math.cos(a)*sd*12;
-        for(let i=0;i<(p2?3:2);i++)
+        for(let i=0;i<(p2d?3:2);i++)
           shootE(cx+ox,cy+oy,a-sd*ec+sd*i*.09,196+i*28,'slug');}
       SFX.shoot();e.sq=1;e.cnt--;}
     if(e.cnt<=0)done(1.2);
@@ -3556,7 +3708,7 @@ function updBoss(e,dt){
     e.st-=dt;e.al=Math.abs(e.st-.25)/.25;if(e.st<.25&&!e.tp){e.tp=1;e.x=rnd(R.x+100,R.r-100);e.y=rnd(R.y+110,R.y+R.h*.6);e.tx=e.x;e.ty=e.y;}
     if(e.st<=0){e.tp=0;e.al=1;ring(e.x,e.hcy,12,100,0,'orb');done(.9);}
   }
-  else if(e.mode==='summon'){const n=p2?3:2;for(let i=0;i<n;i++)enemies.push(mk(e.sumT,e.x+rnd(-50,50),e.y+rnd(10,50)));burst(e.x,e.y,12,'#efe8dc',140,.4,3);done(1.4);}
+  else if(e.mode==='summon'){const n=p2d?3:2;for(let i=0;i<n;i++)enemies.push(mk(e.sumT,e.x+rnd(-50,50),e.y+rnd(10,50)));burst(e.x,e.y,12,'#efe8dc',140,.4,3);done(1.4);}
   else if(e.mode==='leap'){
     if(e.st>0){e.st-=dt;e.z=Math.sin(Math.min(1,(.85-e.st)/.85)*Math.PI/2)*30;if(e.st<=0){e.st=-.0001;e.fl=0;}}
     else{e.fl+=dt/.5;const p=Math.min(1,e.fl);
@@ -5268,6 +5420,22 @@ function drawHUD(){
     ctx.fillText(isTouch?'Joystick gauche : bouger (à fond = courir) · joystick droit : tirer':'ZQSD : bouger · Maj : courir · flèches ou clic : tirer · M : son',W/2,H-WALL/2);
     ctx.globalAlpha=1;
   }
+  if(carte){
+    ctx.fillStyle='rgba(8,6,12,.72)';ctx.fillRect(0,0,W,H);
+    const bw=620,bh=196,bx=(W-bw)/2,by=(H-bh)/2-10;
+    ctx.fillStyle='rgba(20,15,26,.96)';ctx.fillRect(bx,by,bw,bh);
+    ctx.strokeStyle='#ffe9a8';ctx.lineWidth=3;ctx.strokeRect(bx+3,by+3,bw-6,bh-6);
+    ctx.textAlign='center';
+    ctx.font='700 30px Impact,Haettenschweiler,"Arial Black",sans-serif';
+    ctx.fillStyle='#ffe9a8';ctx.fillText(carte.t,W/2,by+52);
+    ctx.font='18px Tahoma,Verdana,"DejaVu Sans",sans-serif';ctx.fillStyle='#efe6d4';
+    carte.l.forEach((t,i)=>ctx.fillText(t,W/2,by+92+i*26));
+    ctx.font='700 21px Tahoma,Verdana,"DejaVu Sans",sans-serif';
+    ctx.fillStyle=Math.floor(time*2)%2?'#9ce8ff':'#6fd0ee';
+    ctx.fillText(carte.k,W/2,by+bh-38);
+    ctx.font='14px Tahoma,Verdana,"DejaVu Sans",sans-serif';ctx.fillStyle='rgba(239,230,212,.6)';
+    ctx.fillText('une touche pour continuer',W/2,by+bh-14);
+  }
   if(doorsOpen&&!banner&&Math.floor(time*1.5)%2===0){
     ctx.font='16px Tahoma,Verdana,"DejaVu Sans",sans-serif';ctx.fillStyle='rgba(255,230,170,.75)';ctx.fillText('Salle terminée — passe par une porte',W/2,H-WALL/2);
   }
@@ -6695,7 +6863,7 @@ function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
   veilleRendu(dt);
   if(ED.on){if(loaded)edRender();requestAnimationFrame(loop);return;}
-  if(state==='play'&&!paused){
+  if(state==='play'&&!paused&&!carte){
     if(hitstop>0&&T.hitstop>0)hitstop-=dt/T.hitstop;else{hitstop=0;update(dt);}
   }else if(state==='dead'||state==='end'){
     deathT+=dt;time+=dt;updParts(dt);updFx(dt);flashRed=Math.max(0,flashRed-dt);
@@ -6707,7 +6875,7 @@ function loop(now){
 P={x:R.cx,y:R.cy,vx:0,vy:0,kx:0,ky:0,hp:6,r:13,inv:0,cd:0,eye:1,recoil:0,fx:0,fy:1};
 stats={maxHp:6};enemies=[];tears=[];eproj=[];parts=[];spawnQ=[];doorsOpen=false;item=null;banner=null;roomNum=1;
 (function wait(){if(ready()){genFloor(0);cur=floor.start;roomNum=1;setupRoom(1);buildRoomGfx();cur=null;loaded=true;}else setTimeout(wait,50);})();
-window.__ld={ledge(x,y){return onLedge(x,y)},bossSeqs(){const o={};for(const[k,D]of Object.entries(BOSSDEF))o[k]=D.seq.filter(m=>!m.startsWith('summon:')&&!BOSSMODES.has(m));return o;},get bossMode(){const e=enemies.find(x=>x.boss);return e?e.mode:null;},get salles(){return floor.list.map(r=>(ROOMS[r.artI]||{}).name||r.theme||'?');},get typesEnn(){return enemies.map(e=>e.type);},bloque(x,y){return props.some(p=>p.obst&&x>p.col.x0&&x<p.col.x1&&y>p.col.y0&&y<p.col.y1);},get vagues(){return Object.fromEntries(LEVELS.map(l=>[l.code,[...new Set(l.w.flat().filter(x=>typeof x==='string'))]]));},floor2(f){startFloor(f);return floorL},get roomNum(){return roomNum},offreDuo(){newItem(R.cx+90,R.cy-30);newWeapon(R.cx-90,R.cy-30);if(item&&witem){item.duo=1;witem.duo=1;}return 1},duoEtat(){return{presents:[item?'objet':null,witem?'arme':null].filter(Boolean),item:item?{x:item.x,y:item.y}:null,arme:witem?{x:witem.x,y:witem.y}:null}},razSon(){SFX._joues=0;SFX._tot=0;},sonTirs(){return{sons:SFX._joues|0,tirs:SFX._tot|0}},get rattrapages(){return[RATTN,TIRAGES]},razRatt(){RATTN=0;TIRAGES=0;},courbe(n){
+window.__ld={ledge(x,y){return onLedge(x,y)},bossSeqs(){const o={};for(const[k,D]of Object.entries(BOSSDEF))o[k]=D.seq.filter(m=>!m.startsWith('summon:')&&!BOSSMODES.has(m));return o;},get bossMode(){const e=enemies.find(x=>x.boss);return e?e.mode:null;},get carteLue(){if(!carte)return 0;carte=null;return 1;},get salles(){return floor.list.map(r=>(ROOMS[r.artI]||{}).name||r.theme||'?');},get typesEnn(){return enemies.map(e=>e.type);},bloque(x,y){return props.some(p=>p.obst&&x>p.col.x0&&x<p.col.x1&&y>p.col.y0&&y<p.col.y1);},mesureFan(n,sp){eproj.length=0;fan(480,320,0,n,sp,200,'orb');const A=eproj.map(b=>Math.atan2(b.vy,b.vx)).sort((x,y)=>x-y);let g=0;for(let i=1;i<A.length;i++)g=Math.max(g,A[i]-A[i-1]);const r={n:eproj.length,trou:+g.toFixed(3)};eproj.length=0;return r;},mesureBoss(k,p2,dx){const D=BOSSDEF[k];const sv=D.doux;if(dx!==undefined)D.doux=dx;try{const e={def:D,hp:p2?D.hp*.3:D.hp,max:D.hp,x:480,y:260,z:0,t:0,flash:0,mode:'idle',ph:p2?2:1,seq:0,at:0,tx:480,ty:260,st:0,cnt:0,sf:0,mt:0};eproj.length=0;const vu=[];for(let i=0;i<900;i++){updBoss(e,1/60);vu.push(eproj.length);}const m=Math.max(...vu);eproj.length=0;return m;}finally{D.doux=sv;}},recuit(f){if(f!==undefined)T.filtre=f;const t=performance.now();for(const r of floor.list)r.gfx=null;buildRoomGfx();return +(performance.now()-t).toFixed(1);},get vagues(){return Object.fromEntries(LEVELS.map(l=>[l.code,[...new Set(l.w.flat().filter(x=>typeof x==='string'))]]));},floor2(f){startFloor(f);return floorL},get roomNum(){return roomNum},offreDuo(){newItem(R.cx+90,R.cy-30);newWeapon(R.cx-90,R.cy-30);if(item&&witem){item.duo=1;witem.duo=1;}return 1},duoEtat(){return{presents:[item?'objet':null,witem?'arme':null].filter(Boolean),item:item?{x:item.x,y:item.y}:null,arme:witem?{x:witem.x,y:witem.y}:null}},razSon(){SFX._joues=0;SFX._tot=0;},sonTirs(){return{sons:SFX._joues|0,tirs:SFX._tot|0}},get rattrapages(){return[RATTN,TIRAGES]},razRatt(){RATTN=0;TIRAGES=0;},courbe(n){
   /* DPS median obtenu avec k armes et k+1 objets, sans rattrapage, pour
      calibrer ce qu'on peut raisonnablement attendre a chaque etape. */
   const sauveA=P.arms,sauveO=owned,sauveS=JSON.parse(JSON.stringify(stats)),sauveR=T.rattrap;

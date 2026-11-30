@@ -622,6 +622,62 @@ sol, aucune flaque.
 Deux curseurs permettent de doser : *densité des effets d'arme* et *lueur des
 projectiles*.
 
+## Les filtres de décor
+
+Le décor porte bien plus de texture que les personnages : briques, pavés,
+mousse, salissures. À l'écran, ça noie les ennemis et les balles. Quatre
+filtres aplatissent **le fond et lui seul** — héros, ennemis et projectiles
+sont dessinés après, donc ils ressortent nets sur un décor calme.
+
+| filtre | ce qu'il fait |
+|---|---|
+| **Aplat** | la luminance passe par paliers : la texture devient des à-plats |
+| **Contrasté** | courbe en S, couleurs plus franches, tout le détail reste |
+| **Encre** | à-plats + contour sombre sur les arêtes, façon bande dessinée |
+| **Estompé** | décor désaturé, assombri, sans relief : tout le reste ressort |
+
+Deux détails qui font la différence entre un filtre et une bouillie :
+
+- **on met en paliers la luminance, pas chaque canal.** Quantifier le rouge,
+  le vert et le bleu séparément faisait virer les gris sombres au magenta.
+  En décalant les trois canaux du même écart, la teinte est conservée.
+- **un flou 3×3 avant la mise en paliers.** Sans lui, la texture oscille
+  autour d'une limite de palier et on obtient du poivre et sel ; le contour
+  d'*Encre*, lui, suivait le grain au lieu de suivre les formes.
+
+Le coût est payé **une fois par salle**, quand le décor est cuit dans son
+tampon : 2 ms sans filtre, 19 à 26 ms avec. Rien par image.
+
+## Les salves qu'on peut vraiment esquiver
+
+L'éventail était **le seul motif sans porte**. Les anneaux, les rosaces et
+les murs avaient leur couloir depuis longtemps ; lui envoyait treize balles
+sur 2,2 rad en pleine face. Mesuré : le plus grand écart entre deux balles
+voisines passe de **0,18 à 0,73 rad** — à 200 px, un couloir de 147 px au
+lieu de 37. Les petites salves ne changent pas : à cinq balles bien
+écartées, il y a déjà de la place.
+
+### Le Commandant
+
+Il arrive tôt, et sa phase 2 doublait tout d'un coup. Un boss peut
+maintenant être marqué `doux` : il accélère à peine (×1,12 au lieu de
+×1,35) et tire comme en phase 1.
+
+| | pic de balles à l'écran |
+|---|---|
+| phase 1 | 94 |
+| phase 2 avant | 254 (×2,70) |
+| phase 2 après | **126 (×1,34)** |
+
+### La leçon de roulade
+
+Au premier boss rencontré, une fois dans la vie du joueur : l'écran se fige,
+une carte explique que la roulade rend invincible, puis Le Vieux envoie une
+salve **volontairement sans trou** — 34 balles sur 150 px de rayon, recentrée
+pour tenir dans la salle. Il reste 20 px entre deux balles pour un héros qui
+en fait 26 : on ne passe pas, même en diagonale. La seule sortie est de
+rouler à travers.
+
 ## Un boss qui ne rend jamais la main
 
 La boucle de boss enchaîne les phases d'une liste : chaque phase a sa branche,
