@@ -622,6 +622,55 @@ sol, aucune flaque.
 Deux curseurs permettent de doser : *densité des effets d'arme* et *lueur des
 projectiles*.
 
+## Les dégâts selon la distance
+
+Par défaut on cogne **plus fort de près** : coller à l'ennemi rapporte, le
+tenir à distance coûte. On ne mesure pas la distance au moment du tir mais
+**l'âge de la larme rapporté à sa durée de vie** — une larme fraîche vient de
+partir, une larme en fin de course a traversé la salle. C'est la même chose,
+et ça marche pour toutes les armes sans toucher à leur code.
+
+Deux familles changent la règle : `pres` l'amplifie, `loin` la **retourne**.
+
+| | bout portant | bout de course |
+|---|---|---|
+| par défaut | ×1,25 | ×0,75 |
+| fusil à pompe, marteau | ×1,36 | ×0,64 |
+| fléchettes, clous | **×0,64** | **×1,36** |
+| pompe + Canon scié | ×1,47 | ×0,53 |
+| fléchettes + Lunette | ×0,53 | ×1,47 |
+| pompe + Lunette | ×1,25 | ×0,75 |
+
+La dernière ligne est le sel de la règle : les deux familles **se neutralisent**
+quand on les mélange. Deux objets neufs la poussent d'un côté ou de l'autre —
+le **Canon scié** et la **Lunette**.
+
+## Le Frisson : une jauge qu'il faut mériter
+
+L'ancienne jauge était une jauge de dose : elle montait quand on ramassait des
+objets et donnait des bonus passifs. **Elle ne demandait rien.** Celle-ci
+demande tout : elle ne monte que quand on **frôle** — une balle qui passe à
+quelques pixels, un ennemi qu'on rase. Jouer avec le feu, et rien d'autre.
+
+| palier | ce qu'on gagne |
+|---|---|
+| 25 % | un peu plus vite |
+| 50 % | un peu plus fort |
+| 75 % | une bombe, une seule par remplissage |
+| 100 % | **quinze secondes de surboost**, puis retour à zéro |
+
+Elle redescend doucement dès qu'on joue prudemment : c'est ce qui en fait une
+jauge d'**audace** et pas un compteur de temps.
+
+La jauge de dose reste, mais seulement comme **compteur narratif** de la fin
+de partie — plus aucun bonus passif, plus d'overdose, plus de renfort gratuit.
+
+### L'éprouvette
+
+Une jauge verticale qui se remplit comme un liquide : surface qui ondule,
+bulles qui montent, trois graduations aux paliers. La couleur suit le palier —
+vert, ambre, orange, rouge — et pendant le surboost elle bat en blanc bleuté.
+
 ## Les boss : trois fautes trouvées en mesurant
 
 **On ne pouvait toucher Le Vieux qu'en lui tirant dessus d'en bas.** Sa boîte

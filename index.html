@@ -752,6 +752,8 @@ function stick(s,max=55){
 /* ---------- DONNÉES ---------- */
 const ITEMS=[
  {n:'Pillule X',d:'Boost aléatoire · +25 de dose',ic:'i_pill',dose:25,f:s=>{const r=Math.floor(Math.random()*4);if(r===0)s.dmg*=1.3;else if(r===1)s.rateM*=1.3;else if(r===2)s.speedM*=1.15;else s.rangeM*=1.4;}},
+ {n:'Canon scié',d:'Encore plus fort au contact · mais ridicule de loin',ic:'i_poudre',dose:10,f:s=>{s.pres=(s.pres|0)+1;s.dmg*=1.08;}},
+ {n:'Lunette',d:'La règle s\u2019inverse : tu fais mal DE LOIN',ic:'i_oeil',dose:10,f:s=>{s.loin=(s.loin|0)+1;s.rangeM*=1.15;}},
  {n:'Poudre',d:'Dégâts +40 %, larmes plus rapides · +30 de dose',ic:'i_poudre',dose:30,f:s=>{s.dmg*=1.4;s.tsM*=1.2;}},
  {n:'Champi',d:'Larmes ondulantes et perçantes · la réalité se tord · +20 de dose',ic:'i_champi',dose:20,f:s=>{s.wob=1;s.pierce=1;s.shroom=1;}},
  {n:'Cuillère',d:'Cadence de tir +35 % · +15 de dose',ic:'i_cuillere',dose:15,f:s=>{s.rateM*=1.35;}},
@@ -801,10 +803,10 @@ const WI=new Image();WI.src=WA.img;
 const WEAPONS={
  larmes:{n:'Larmes',d:'Ton arme de base',dmg:1,rate:1,spd:1,range:1,kind:'tear'},
  revolver:{n:'Revolver',d:'Tir précis, dégâts moyens',dmg:1.7,rate:.7,spd:1.5,range:1.3,kind:'bullet'},
- pompe:{n:'Fusil à pompe',d:'Plusieurs plombs à courte portée',dmg:.65,rate:.45,spd:1.25,range:.6,pellets:6,spread:.55,kind:'bullet'},
+ pompe:{n:'Fusil à pompe',d:'Plusieurs plombs à bout portant · bien plus fort de près',pres:1,dmg:.65,rate:.45,spd:1.25,range:.6,pellets:6,spread:.55,kind:'bullet'},
  auto:{n:'Pistolet automatique',d:'Tir rapide',dmg:.5,rate:2.2,spd:1.4,range:1,spread:.12,kind:'bullet'},
  magnum:{n:'Magnum',d:'Gros dégâts, cadence lente, traverse',dmg:4,rate:.33,spd:1.6,range:1.4,size:1.4,pierce:1,kind:'bullet'},
- clous:{n:'Fusil à clous',d:'Traverse plusieurs ennemis',dmg:.9,rate:1.3,spd:1.7,range:1.2,pierce:1,kind:'nail'},
+  clous:{loin:1,n:'Fusil à clous',d:'Traverse plusieurs ennemis',dmg:.9,rate:1.3,spd:1.7,range:1.2,pierce:1,kind:'nail'},
  seringue:{n:'Seringue',d:'Projectiles empoisonnés',dmg:.8,rate:.95,spd:1.2,range:1,poison:1,kind:'syr'},
  perf:{n:'Perfusion',d:'Rayon continu qui traverse',dmg:.2,rate:4.5,spd:2.2,range:.45,pierce:1,kind:'beam'},
  defib:{n:'Défibrillateur',d:'Onde électrique circulaire, efface les balles proches',dmg:2.4,rate:.5,kind:'wave'},
@@ -816,8 +818,8 @@ const WEAPONS={
  taser:{n:'Taser',d:'Courte portée, le courant saute d\'ennemi en ennemi',dmg:.9,rate:1.8,spd:1.6,range:.5,kind:'volt'},
  scalpel:{n:'Scalpel',d:'Les lames reviennent vers toi',dmg:1.1,rate:.9,spd:1.15,range:.8,kind:'blade'},
  aero:{n:'Aérosol',d:'Nuage toxique persistant',dmg:.3,rate:3.2,spd:.55,range:.4,spread:.5,kind:'gas'},
- flechette:{n:'Fléchettes',d:'Tir très rapide à tête chercheuse',dmg:.32,rate:3,spd:1.5,range:1.1,kind:'dart'},
- marteau:{n:'Marteau',d:'Onde de choc courte, recul énorme',dmg:2.2,rate:.55,spd:.7,range:.3,size:2,kind:'slam'},
+ flechette:{n:'Fléchettes',d:'Tir très rapide à tête chercheuse · plus fort de loin',loin:1,dmg:.32,rate:3,spd:1.5,range:1.1,kind:'dart'},
+ marteau:{n:'Marteau',d:'Onde de choc courte, recul énorme · bien plus fort de près',pres:1,dmg:2.2,rate:.55,spd:.7,range:.3,size:2,kind:'slam'},
  sangsue:{n:'Sangsue',d:'Vole la vie des ennemis tués',dmg:.95,rate:1,spd:1.05,range:.95,kind:'leech'},
  methadone:{n:'Méthadone',d:'Ralentit et affaiblit les ennemis touchés',dmg:.7,rate:1.2,spd:1.1,range:1,kind:'cold'},
  prisme:{n:'Prisme',d:'Rayon qui ricoche sur les murs et traverse tout',dmg:1.5,rate:.8,spd:1,range:1,kind:'ray'},
@@ -1208,14 +1210,90 @@ function igniteCloud(c){
   c.t=c.d;
 }
 function takeDose(a){if(a>0){stats.dose=Math.min(110,stats.dose+a);stats.euph=8*Math.pow(.82,stats.tol);stats.tol++;stats.last=time;}else if(a<0)stats.dose=Math.max(0,stats.dose+a);}
-function tier(){const d=stats&&stats.dose||0;return d>=75?3:d>=50?2:d>=25?1:0;}
-function aggr(){return stats&&stats.dose>=50?1.15:1;}
+/* ---------- LE FRISSON ----------
+   L'ancienne jauge etait une jauge de dose : elle montait quand on ramassait
+   des objets et elle donnait des bonus passifs. Elle ne demandait rien.
+   Celle-ci demande TOUT : elle ne monte que quand on frole — une balle qui
+   passe a quelques pixels, un ennemi qu'on rase. Jouer avec le feu, et rien
+   d'autre, la remplit.
+
+     25 %   un peu plus vite
+     50 %   un peu plus fort
+     75 %   une bombe, une seule fois par remplissage
+    100 %   quinze secondes de surboost, puis la jauge retombe a zero
+
+   Elle redescend doucement des qu'on joue prudemment : c'est ce qui en fait
+   une jauge d'audace et pas un compteur de temps. */
+const FRI_R=58, FRI_GAIN=34, FRI_PERTE=5.5;
+function fri(){return(stats&&stats.frisson)||0;}
+function surb(){return(stats&&stats.surb>0)||false;}
+function friPalier(){const f=fri();return f>=100?4:f>=75?3:f>=50?2:f>=25?1:0;}
+function frissonMaj(dt){
+  if(!stats||state!=='play'||!P)return;
+  if(stats.surb>0){
+    stats.surb-=dt;
+    if(stats.surb<=0){stats.frisson=0;stats.friB=0;
+      banner={n:'Redescente',d:'La jauge repart de zéro',t:1.8};}
+    return;}
+  const h=hb();let g=0;
+  for(const b of eproj){
+    const d=Math.hypot(b.x-h.x,b.y-h.y)-b.r;
+    if(d<FRI_R)g+=(1-Math.max(0,d)/FRI_R);}
+  for(const e of enemies){
+    if(e.inv)continue;
+    const d=Math.hypot(e.x-h.x,(e.boss?e.hcy:e.y)-h.y)-(e.boss?(e.hrx||40):e.r);
+    if(d<FRI_R)g+=(1-Math.max(0,d)/FRI_R)*.5;}
+  const av=fri();
+  stats.frisson=clamp(av+(g?Math.min(g,3.2)*FRI_GAIN:-FRI_PERTE)*dt,0,100);
+  const p0=av>=100?4:av>=75?3:av>=50?2:av>=25?1:0,p1=friPalier();
+  if(p1>p0){
+    SFX.pickup();flashWhite=Math.max(flashWhite,.12);
+    if(p1===1)banner={n:'Frisson',d:'Tu te déplaces plus vite',t:1.6};
+    if(p1===2)banner={n:'Frisson',d:'Tes tirs font plus mal',t:1.6};
+    if(p1===3&&!stats.friB){stats.friB=1;stats.bombs=(stats.bombs|0)+1;
+      banner={n:'Frisson',d:'Une bombe de plus',t:1.8};}
+    if(p1===4){stats.surb=15;stats.friB=0;flashWhite=.6;shake=Math.max(shake,8);
+      banner={n:'SURBOOST',d:'Quinze secondes',t:2.4};}}
+}
+/* Les anciens paliers de dose ne donnent plus rien : la jauge de dose reste
+   le compteur narratif de la fin de partie, pas un bonus passif. */
+function tier(){return 0;}
+function aggr(){return 1;}
 // densite effective : le reglage joueur, amplifie par la profondeur de l'etage
 function dns(){return T.density*(1+(floorL||0)*.14);}
 function mood(){if(!stats||stats.dose===undefined)return'normal';if(stats.od>0)return'od';if(stats.euph>0)return'euph';return'normal';}
-function eff(){const m=mood(),t=tier();let dmg=T.dmgX*(stats.rageT>0?1.5:1)*[1,1,1.2,1.5][t]*(m==='euph'?1.25:1)*(m==='od'?2:1)*(m==='manque'?1.15:1);
+/* ---------- DEGATS SELON LA DISTANCE ----------
+   Par defaut on cogne plus fort de PRES : coller a l'ennemi rapporte, le
+   tenir a distance coute. On ne mesure pas la distance au moment du tir mais
+   l'age de la larme rapporte a sa duree de vie — une larme fraiche vient de
+   partir, une larme en fin de course a traverse la salle. C'est la meme
+   chose, et ca marche pour toutes les armes sans rien changer a leur code.
+
+   Deux familles retournent ou amplifient la regle :
+     `pres` — fusil a pompe, marteau, scalpel, et le canon scie : le bonus de
+              proximite est plus fort encore ;
+     `loin` — flechettes, clous, oeil, et la lunette : c'est l'inverse, on
+              fait mal DE LOIN et presque rien au contact.
+   Quand les deux se cumulent, c'est la famille majoritaire qui l'emporte, et
+   l'ecart donne l'amplitude. */
+function portee(){
+  const w=WEAPONS[(P&&P.weapon)||'larmes']||{};
+  const loin=(stats.loin|0)+(w.loin?1:0);
+  const pres=(stats.pres|0)+(w.pres?1:0);
+  const d=loin-pres;
+  return{sens:d>0?1:0,amp:Math.min(1.1,.5+Math.abs(d)*.22)};
+}
+function coefPortee(t){
+  if(t.nodist)return 1;
+  const p=portee();
+  const loin01=Math.min(1,(t.age||0)/Math.max(.001,t.life||1));
+  return Math.max(.25,1+((p.sens?loin01:1-loin01)-.5)*p.amp);
+}
+function eff(){
+  const p=friPalier(),sb=surb();
+  let dmg=T.dmgX*(stats.rageT>0?1.5:1)*(p>=2?1.15:1)*(sb?1.6:1);
   if(stats.unstable)dmg*=1+(stats.maxHp-P.hp)/stats.maxHp;
-  return{dmg,rate:(t===3?1.2:1)*(m==='od'?1.5:1),spd:(m==='euph'?1.1:1)*(m==='od'?1.15:1)};}
+  return{dmg,rate:sb?1.35:1,spd:(p>=1?1.09:1)*(sb?1.15:1)};}
 let endT=0;
 /* ---------- ATLAS DES NOUVEAUX ENNEMIS ----------
    Vingt creatures, deux poses chacune. Les quatre qui servent aussi de peau
@@ -2096,7 +2174,7 @@ function startGame(){
   initAudio();
   START=time;FINT=0;
   stats={dmg:3.5,rateM:1,speedM:1,rangeM:1,sizeM:1,tsM:1,shots:'single',bounce:0,maxHp:6,dose:0,tol:0,euph:0,od:0,homing:0,wob:0,pierce:0,burn:0,culpa:0,ally:0,shroom:0,
-    crit:0,critM:2,fam:0,rollF:0,nAdd:0,bouclier:0,bombs:2,bombDmg:1,bombRad:1,bombFuse:1,bombFrag:0,demineur:0,ceinture:0};kick={x:0,y:0};
+    pres:0,loin:0,frisson:0,surb:0,friB:0,crit:0,critM:2,fam:0,rollF:0,nAdd:0,bouclier:0,bombs:2,bombDmg:1,bombRad:1,bombFuse:1,bombFrag:0,demineur:0,ceinture:0};kick={x:0,y:0};
   owned=[];
   P={x:R.cx,y:R.cy+60,vx:0,vy:0,kx:0,ky:0,hp:6,r:13,inv:0,cd:0,eye:1,recoil:0,fx:0,fy:1,weapon:'larmes',arms:{},
      rollT:0,rollCd:0,rollA:0,rollWant:false};fams=[];trOn=[];pills=[];pops=[];synOn=[];lasers=[];waves=[];muzz=[];shells=[];
@@ -2474,7 +2552,7 @@ function spawnWave(wi){
   const list=waveDef(roomNum,wi===undefined?wave:wi);
   /* A forte dose la salle se garnit, mais avec les creatures DE CET ETAGE :
      un spectre au milieu de la rue cassait l'univers du niveau. */
-  if(list.length&&list[0]!=='boss'&&stats.dose>=50&&!location.hash.startsWith('#ennemi')){
+  if(list.length&&list[0]!=='boss'&&fri()>=70&&!location.hash.startsWith('#ennemi')){
     const pool=[];for(const v of LEVELS[levelOf(n)].w)for(let i=0;i<v.length;i+=2)pool.push(v[i]);
     if(pool.length)list.push(pick(pool));}
   list.forEach((t,i)=>{
@@ -2931,8 +3009,7 @@ function update(dt){
   if(hintT>0)hintT-=dt;
   /* --- joueur --- */
   stats.dose=Math.max(0,stats.dose-dt*.18);stats.euph=Math.max(0,stats.euph-dt);
-  if(stats.od>0){stats.od-=dt;if(stats.od<=0){stats.dose=70;P.hp=Math.max(1,P.hp-1);flashRed=.4;banner={n:'Redescente…',d:'',t:2};}}
-  else if(stats.dose>=100){stats.od=8;flashWhite=.7;shake=Math.max(shake,10);banner={n:'OVERDOSE',d:'Puissance extrême',t:2.5};SFX.die();}
+  frissonMaj(dt);
   {const md=mood();if(md!=='normal'&&md!=='tol'&&Math.random()<dt*22)parts.push({x:P.x+rnd(-14,14),y:P.y-rnd(0,44),vx:0,vy:-40,life:.5,max:.5,col:md==='euph'?'#b44cff':md==='od'?'#ff2a3a':'#9aa0a6',size:2});}
   if(P.hp<=1){P.hb=(P.hb||0)-dt;if(P.hb<=0){P.hb=.85;tone(60,.18,'sine',.14);tone(52,.2,'sine',.1,0,.16);}}
   if(endT>0){endT-=dt;if(endT<=0){state='end';deathT=0;FINT=time;}}
@@ -3145,7 +3222,7 @@ function update(dt){
       if(!dead&&wx){if(t.bounce>0){t.bounce--;SFX.pop();if(t.culpa)t.danger=1;}else{dead=true;tearPop(t);}}
       if(!dead)for(const e of enemies){
         if(!(t.hs&&t.hs.includes(e))&&tearHits(e,t)){
-          let dm=t.dmg;
+          let dm=t.dmg*coefPortee(t);
           if(t.ramp)dm*=1+Math.min(1,t.age/t.life)*.9;                    // elan
           if(t.mark){                                                      // marque
             if(e.mark>0&&time>e.markT+.18){dm*=1.75;e.mark=0;
@@ -5277,6 +5354,60 @@ function ell(g,cx,cy,rx,ry){g.beginPath();g.ellipse(cx,cy,rx,ry,0,0,6.2832);}
 /* Fiole de dose : dessinee en basse resolution (1 px = 1 pixel d'art) puis
    agrandie x2. Le volume vient de quatre bandes de teinte empilees, d'un
    menisque arrondi au bord d'attaque et d'un reflet de verre en haut.      */
+/* ---------- L'EPROUVETTE ----------
+   Une jauge verticale qui se remplit comme un liquide : surface qui ondule,
+   bulles qui montent, et trois graduations aux paliers. La couleur suit le
+   palier atteint ; pendant le surboost elle bat en blanc. */
+const FRI_COL=['#5fae7a','#c9b45a','#e0872b','#e0483c'];
+function tubeFrisson(x,y,w,h){
+  const f=Math.min(1,fri()/100),p=friPalier(),sb=surb();
+  const col=sb?'#9ff4ff':FRI_COL[Math.min(3,p)];
+  const r=w/2,by=y+h,lh=Math.round((h-10)*f);
+  ctx.save();
+  // le verre
+  ctx.beginPath();
+  ctx.moveTo(x,y+r);ctx.lineTo(x,by-r);ctx.arc(x+r,by-r,r,Math.PI,0,true);
+  ctx.lineTo(x+w,y+r);ctx.arc(x+r,y+r,r,0,Math.PI,true);ctx.closePath();
+  ctx.fillStyle='rgba(14,9,20,.78)';ctx.fill();
+  ctx.save();ctx.clip();
+  // le liquide
+  if(lh>2){
+    const ly=by-4-lh;
+    const gr=ctx.createLinearGradient(0,ly,0,by);
+    gr.addColorStop(0,shade(col,.28));gr.addColorStop(1,shade(col,-.42));
+    ctx.fillStyle=gr;ctx.fillRect(x,ly,w,by-ly);
+    // la surface ondule, et bat quand on est en surboost
+    ctx.fillStyle=shade(col,sb?.75:.55);
+    for(let i=0;i<w;i++){
+      const o=Math.sin(time*(sb?9:3.4)+i*.55)*(sb?2.2:1.3);
+      ctx.fillRect(x+i,ly+o-1,1,3);}
+    // bulles
+    for(let k=0;k<4;k++){
+      const ph=(time*(sb?.9:.45)+k*.27)%1;
+      const bx=x+4+((k*7+2)%(w-8)),bySub=by-4-ph*lh;
+      if(bySub>ly+3){ctx.fillStyle='rgba(255,255,255,'+(.28*(1-ph)).toFixed(2)+')';
+        ctx.beginPath();ctx.arc(bx,bySub,1.4+k%2,0,6.2832);ctx.fill();}}
+  }
+  // reflet du verre
+  ctx.fillStyle='rgba(255,255,255,.10)';ctx.fillRect(x+3,y+6,3,h-16);
+  ctx.restore();
+  // graduations aux paliers
+  ctx.strokeStyle='rgba(232,220,196,.42)';ctx.lineWidth=1;
+  for(const q of[.25,.5,.75]){const gy=Math.round(by-4-(h-10)*q)+.5;
+    ctx.beginPath();ctx.moveTo(x+1,gy);ctx.lineTo(x+w-1,gy);ctx.stroke();}
+  // le verre, trait exterieur
+  ctx.beginPath();
+  ctx.moveTo(x,y+r);ctx.lineTo(x,by-r);ctx.arc(x+r,by-r,r,Math.PI,0,true);
+  ctx.lineTo(x+w,y+r);ctx.arc(x+r,y+r,r,0,Math.PI,true);ctx.closePath();
+  ctx.strokeStyle=sb?'#e8f9ff':'rgba(232,220,196,.55)';ctx.lineWidth=2;ctx.stroke();
+  // le col
+  ctx.fillStyle='rgba(232,220,196,.75)';ctx.fillRect(x-3,y-1,w+6,4);
+  ctx.textAlign='center';ctx.textBaseline='top';
+  ctx.font=TITRE('600 14');ctx.fillStyle=sb?'#9ff4ff':'#bfae8e';
+  ctx.fillText(sb?Math.ceil(stats.surb)+'s':Math.round(fri())+'%',x+w/2,by+6);
+  ctx.textBaseline='middle';ctx.textAlign='left';
+  ctx.restore();
+}
 function doseVial(px,py,pw,ph,f,col,hot){
   const w=Math.round(pw/2),h=Math.round(ph/2);
   VIALC.width=w;VIALC.height=h;
@@ -5460,7 +5591,7 @@ function drawStats(){
            ['roll','ESQ',(P.rollCd>0?P.rollCd.toFixed(1)+'s':'prêt'),P.rollCd>0?'#8f8272':'#5ad4e0'],
            ['bomb','BMB',String(stats.bombs|0),(stats.bombs|0)>0?'#ff9a4a':'#6f6558']];
   if(stats.fam)L.push(['fam','INV',String(fams.length),'#bda8ff']);
-  const x=16,y0=96,rh=24,w=126;
+  const x=62,y0=96,rh=24,w=126;
   ctx.fillStyle='rgba(8,5,10,.82)';ctx.fillRect(x-2,y0-8,w,L.length*rh+44);
   ctx.fillStyle='rgba(255,255,255,.07)';ctx.fillRect(x-2,y0-8,w,2);
   ctx.textAlign='left';ctx.textBaseline='middle';
@@ -5506,9 +5637,8 @@ function drawHUD(){
   for(let i=0;i<n;i++){const v=clamp(P.hp-i*2,0,2);heart(32+i*30,32,11,v>=2?2:(v===1?1:0));}
   if(stats&&stats.dose!==undefined){const md=mood(),t=tier(),col=md==='od'?'#ff2a3a':md==='euph'?'#b44cff':md==='manque'?'#8a8f95':['#7fae6a','#c9a46a','#d9822b','#e0483c'][t];
     const lab=md==='od'?'OVERDOSE':md==='euph'?'Euphorie':md==='manque'?'Manque':['Effets légers','Montée','Agressivité','Perte de contrôle'][t];
-    doseVial(18,46,144,28,stats.dose/100,col,md==='od');
-    if(stats.rageT>0){ctx.fillStyle='#ff7a1a';ctx.font='700 15px Tahoma,Verdana,"DejaVu Sans",sans-serif';ctx.textAlign='left';ctx.fillText('RAGE '+stats.rageT.toFixed(1)+' s',20,86);}
-    ctx.font='700 15px Tahoma,Verdana,"DejaVu Sans",sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle=col;ctx.fillText('TOLÉRANCE '+Math.round(Math.min(100,stats.dose))+' % · '+lab,170,60);
+    tubeFrisson(16,92,30,246);
+    if(stats.rageT>0){ctx.fillStyle='#ff7a1a';ctx.font=TAPE('14');ctx.textAlign='left';ctx.fillText('RAGE '+stats.rageT.toFixed(1)+' s',62,74);}
     const ak=Object.keys(P.arms||{});ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(14,H-62,Math.max(200,ak.length*44+16),50);
     if(!ak.length){ctx.fillStyle='#e8dcc4';ctx.font='700 16px Tahoma,Verdana,"DejaVu Sans",sans-serif';ctx.fillText('Larmes',24,H-44);}
     ak.forEach((k,i)=>{drawW(k,40+i*44,H-24,.8);if(P.arms[k]>1){ctx.fillStyle='#ffe9a8';ctx.font='700 15px Tahoma,Verdana,"DejaVu Sans",sans-serif';ctx.fillText('×'+P.arms[k],52+i*44,H-54);}});
@@ -7222,7 +7352,7 @@ journal(){
               salles:cleared0,objets:owned.length,armes:arm});};
   return 1;},
 releve(){return JOURNAL.slice();},
-bossSeqs(){const o={};for(const[k,D]of Object.entries(BOSSDEF))o[k]=D.seq.filter(m=>!m.startsWith('summon:')&&!BOSSMODES.has(m));return o;},get bossMode(){const e=enemies.find(x=>x.boss);return e?e.mode:null;},get carteLue(){if(!carte)return 0;carte=null;return 1;},carteVue(){return carte?carte.t:null;},get salles(){return floor.list.map(r=>(ROOMS[r.artI]||{}).name||r.theme||'?');},get typesEnn(){return enemies.map(e=>e.type);},bloque(x,y){return props.some(p=>p.obst&&x>p.col.x0&&x<p.col.x1&&y>p.col.y0&&y<p.col.y1);},mesureFan(n,sp){eproj.length=0;fan(480,320,0,n,sp,200,'orb');const A=eproj.map(b=>Math.atan2(b.vy,b.vx)).sort((x,y)=>x-y);let g=0;for(let i=1;i<A.length;i++)g=Math.max(g,A[i]-A[i-1]);const r={n:eproj.length,trou:+g.toFixed(3)};eproj.length=0;return r;},mesureBoss(k,p2,dx){const D=BOSSDEF[k];const sv=D.doux;if(dx!==undefined)D.doux=dx;try{const e={def:D,hp:p2?D.hp*.3:D.hp,max:D.hp,x:480,y:260,z:0,t:0,flash:0,mode:'idle',ph:p2?2:1,seq:0,at:0,tx:480,ty:260,st:0,cnt:0,sf:0,mt:0};eproj.length=0;const vu=[];for(let i=0;i<900;i++){updBoss(e,1/60);vu.push(eproj.length);}const m=Math.max(...vu);eproj.length=0;return m;}finally{D.doux=sv;}},typesSalles(n){const sv=floorL,out=[];
+bossSeqs(){const o={};for(const[k,D]of Object.entries(BOSSDEF))o[k]=D.seq.filter(m=>!m.startsWith('summon:')&&!BOSSMODES.has(m));return o;},get bossMode(){const e=enemies.find(x=>x.boss);return e?e.mode:null;},get carteLue(){if(!carte)return 0;carte=null;return 1;},carteVue(){return carte?carte.t:null;},frisson(){return{f:+fri().toFixed(1),p:friPalier(),surb:+(stats.surb||0).toFixed(1),bombes:stats.bombs|0};},setFrisson(v){stats.frisson=v;return fri();},portee(){const p=portee();return{sens:p.sens?'loin':'pres',amp:+p.amp.toFixed(2),arme:P.weapon||'larmes'};},coefP(a){return +coefPortee({age:a,life:1}).toFixed(3);},get salles(){return floor.list.map(r=>(ROOMS[r.artI]||{}).name||r.theme||'?');},get typesEnn(){return enemies.map(e=>e.type);},bloque(x,y){return props.some(p=>p.obst&&x>p.col.x0&&x<p.col.x1&&y>p.col.y0&&y<p.col.y1);},mesureFan(n,sp){eproj.length=0;fan(480,320,0,n,sp,200,'orb');const A=eproj.map(b=>Math.atan2(b.vy,b.vx)).sort((x,y)=>x-y);let g=0;for(let i=1;i<A.length;i++)g=Math.max(g,A[i]-A[i-1]);const r={n:eproj.length,trou:+g.toFixed(3)};eproj.length=0;return r;},mesureBoss(k,p2,dx){const D=BOSSDEF[k];const sv=D.doux;if(dx!==undefined)D.doux=dx;try{const e={def:D,hp:p2?D.hp*.3:D.hp,max:D.hp,x:480,y:260,z:0,t:0,flash:0,mode:'idle',ph:p2?2:1,seq:0,at:0,tx:480,ty:260,st:0,cnt:0,sf:0,mt:0};eproj.length=0;const vu=[];for(let i=0;i<900;i++){updBoss(e,1/60);vu.push(eproj.length);}const m=Math.max(...vu);eproj.length=0;return m;}finally{D.doux=sv;}},typesSalles(n){const sv=floorL,out=[];
   for(let L=0;L<LEVELS.length;L++){const c={};
     for(let k=0;k<n;k++){genFloor(L);for(const r of floor.list)c[r.type]=(c[r.type]||0)+1/n;}
     for(const t in c)c[t]=+c[t].toFixed(2);
