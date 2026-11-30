@@ -721,7 +721,7 @@ function lireManette(){
 const touch={l:null,r:null},mouse={down:false,x:0,y:0};let isTouch=false,lastTapL=0;
 function toCv(e){const b=cv.getBoundingClientRect();return{x:(e.clientX-b.left)/b.width*W,y:(e.clientY-b.top)/b.height*H,left:e.clientX<b.left+b.width/2};}
 addEventListener('pointerdown',e=>{
-  if(ED.on){if(e.target.closest&&e.target.closest('#ed'))return;const q=toCv(e);edDown(q.x,q.y,e.button===2);return;}
+  if(ED.on){if(e.target.closest&&e.target.closest('#ed'))return;const q=toCv(e);edDown(q.x,q.y,e.button===2,{alt:e.altKey,shift:e.shiftKey});return;}
   if(paused||(e.target.closest&&e.target.closest('#gear,#panel')))return;
   if(carte){carte=null;tutoVu();return;}
   initAudio();const p=toCv(e);
@@ -6125,6 +6125,54 @@ const uid=()=>Math.random().toString(36).slice(2,8);
 function edRecut(){const S=ED.slice;if(!S)return;
   const L=S.mode==='grid'?edSliceGrid(S.src,S.rows,S.cols):edSliceAuto(S.src);
   S.pieces=L.slice(0,160).map(b=>Object.assign({on:true},b));}
+/* ---------- SELECTION MULTIPLE ET GROUPES ----------
+   ED.sel  : les indices des props selectionnes dans ED.cur.props
+   ED.ancre: le dernier prop clique, point de depart d'une selection d'un
+             bloc (Alt sur le premier, Alt sur le dernier)
+   ED.band : le rectangle en cours de trace (Maj + glisser)
+   o.g     : le nom du groupe auquel un prop appartient, ou rien
+
+   Les indices bougent quand on ajoute ou supprime un prop : toute operation
+   qui touche la liste remet la selection a plat ou la retrie. Le GROUPE, lui,
+   est porte par le prop : il survit a tout. */
+function edSelVide(){ED.sel=[];ED.ancre=-1;}
+function edSelA(i){return (ED.sel||[]).indexOf(i)>=0;}
+function edSelAjoute(i){if(!ED.sel)ED.sel=[];if(!edSelA(i))ED.sel.push(i);}
+function edSelBloc(a,b){
+  if(!ED.sel)ED.sel=[];
+  const d=Math.min(a,b),f=Math.max(a,b);
+  for(let i=d;i<=f;i++)edSelAjoute(i);
+}
+function edSelProps(){const L=ED.cur.props;return (ED.sel||[]).map(i=>L[i]).filter(Boolean);}
+function edGroupes(){
+  const m={};for(const o of ED.cur.props)if(o.g)m[o.g]=(m[o.g]||0)+1;
+  return Object.keys(m).sort().map(g=>({n:g,c:m[g]}));
+}
+function edGroupeSel(g){
+  edSelVide();
+  ED.cur.props.forEach((o,i)=>{if(o.g===g)edSelAjoute(i);});
+  ED.pick=ED.sel.length?ED.sel[0]:-1;edUI();
+}
+function edGroupeNouveau(){
+  if(!(ED.sel||[]).length){ED.dernier='sélectionne d’abord des props';edUI();return;}
+  const nom=(window.prompt('Nom du groupe ?','Groupe '+(edGroupes().length+1))||'').trim();
+  if(!nom)return;
+  edPhoto();for(const o of edSelProps())o.g=nom;
+  ED.dernier=edSelProps().length+' props → « '+nom+' »';edUI();
+}
+function edGroupeVers(g){
+  if(!(ED.sel||[]).length){ED.dernier='sélectionne d’abord des props';edUI();return;}
+  edPhoto();for(const o of edSelProps()){if(g)o.g=g;else delete o.g;}
+  ED.dernier=(ED.sel.length)+' props → '+(g?'« '+g+' »':'sans groupe');edUI();
+}
+function edGroupeDissoudre(g){
+  edPhoto();for(const o of ED.cur.props)if(o.g===g)delete o.g;
+  ED.dernier='groupe « '+g+' » dissous';edUI();
+}
+function edGroupeSupprimer(g){
+  edPhoto();ED.cur.props=ED.cur.props.filter(o=>o.g!==g);
+  edSelVide();ED.pick=-1;ED.dernier='groupe « '+g+' » supprimé';edUI();
+}
 const edSel=()=>ED.kind==='enemy'?ED.selE:ED.selP;
 const edSetSel=v=>{if(ED.kind==='enemy')ED.selE=v;else ED.selP=v;};
 const edEl=document.getElementById('ed'),edBody=document.getElementById('edbody');
@@ -6338,6 +6386,45 @@ function edUI(){
     {const g3=R2(b);
      for(const v of [0,4,8,16,32])TG(g3,v?v+' px':'libre',ED.snap===v,()=>{ED.snap=v;edStore();edUI();});}
     if(ED.kind==='prop'){
+      /* ---------- SELECTION ET GROUPES ---------- */
+      const nsel=(ED.sel||[]).length,GR=edGroupes();
+      H(b,'Sélection'+(nsel?' ('+nsel+')':''));
+      P1(b,'Maj + glisser : rectangle de sélection · Maj + clic : ajouter ou retirer un prop · Alt sur le premier puis Alt sur le dernier : tout le bloc entre les deux.','tip');
+      {const g=R2(b);
+       B(g,'Tout sélectionner',()=>{edSelVide();ED.cur.props.forEach((_,i)=>edSelAjoute(i));
+         ED.pick=ED.sel.length?0:-1;ED.dernier=ED.sel.length+' props sélectionnés';edUI();});
+       B(g,'Ne rien sélectionner',()=>{edSelVide();edUI();});}
+      if(nsel){const g=R2(b);
+       B(g,'Dupliquer ('+nsel+')',()=>edDupliquerSous());
+       B(g,'Supprimer ('+nsel+')',()=>edSupprSous(),'del');}
+
+      H(b,'Groupes'+(GR.length?' ('+GR.length+')':''));
+      P1(b,'Un groupe suit ses props : il survit aux ajouts, aux suppressions et au rechargement de la salle.','tip');
+      {const g=R2(b);
+       B(g,'Nouveau groupe depuis la sélection',()=>edGroupeNouveau(),'go');}
+      if(!GR.length)P1(b,'Aucun groupe pour l’instant.','tip');
+      for(const q of GR){
+        const lg=el('div','uline',b);
+        const et=el('span',null,lg);
+        et.style.cssText='color:#ffd25a;font-size:12px;flex:1;cursor:pointer';
+        et.textContent='▸ '+q.n+' · '+q.c+' props';
+        et.title='sélectionner ce groupe';
+        et.onclick=()=>edGroupeSel(q.n);
+        const bs=document.createElement('button');bs.textContent='Sél.';
+        bs.onclick=()=>edGroupeSel(q.n);lg.appendChild(bs);
+        if(nsel){const bv=document.createElement('button');bv.textContent='← y mettre';
+          bv.title='déplacer la sélection dans ce groupe';
+          bv.onclick=()=>edGroupeVers(q.n);lg.appendChild(bv);}
+        const bd=document.createElement('button');bd.textContent='Dissoudre';
+        bd.title='les props restent, le groupe disparaît';
+        bd.onclick=()=>edGroupeDissoudre(q.n);lg.appendChild(bd);
+        const bx=document.createElement('button');bx.textContent='×';bx.className='x';
+        bx.title='supprimer le groupe ET ses props';
+        bx.onclick=()=>edGroupeSupprimer(q.n);lg.appendChild(bx);
+      }
+      if(nsel){const g=R2(b);
+       B(g,'Sortir la sélection de son groupe',()=>edGroupeVers(''));}
+
       H(b,'Outils de masse');
       const g4=R2(b);
       B(g4,'Semer ×6',()=>edSemer(6));
@@ -6655,6 +6742,10 @@ function edRefaire(){
 }
 /* ---------- gestes sur l'element sous la souris ---------- */
 function edSupprSous(){
+  if((ED.sel||[]).length>1){
+    edPhoto();const morts=new Set(ED.sel);
+    ED.cur.props=ED.cur.props.filter((_,i)=>!morts.has(i));
+    edSelVide();ED.pick=-1;edUI();return true;}
   const h=edHit(ED.mx,ED.my);
   if(!h)return false;
   edPhoto();h.list.splice(h.i,1);ED.pick=-1;edUI();return true;
@@ -6678,6 +6769,14 @@ function edPhotoDouce(){
   EDPH=t;edPhoto();
 }
 function edTaille(f,abs,douce){
+  /* Avec une selection, on redimensionne TOUT le lot : c'est la meme
+     attente que pour le deplacement. */
+  if((ED.sel||[]).length>1){
+    const lot=edSelProps();if(!lot.length)return false;
+    if(douce)edPhotoDouce();else edPhoto();
+    for(const q of lot){const v=abs!==undefined?abs:(q.s||1)*f;
+      q.s=Math.round(Math.max(.1,Math.min(5,v))*100)/100;}
+    edUI();return true;}
   const o=edPropVise();
   if(!o)return false;
   if(douce)edPhotoDouce();else edPhoto();
@@ -6686,6 +6785,11 @@ function edTaille(f,abs,douce){
   edUI();return true;
 }
 function edDupliquerSous(){
+  if((ED.sel||[]).length>1){
+    edPhoto();const lot=edSelProps().map(o=>Object.assign({},o,{x:o.x+24,y:o.y+24}));
+    const d=ED.cur.props.length;ED.cur.props.push(...lot);
+    edSelVide();for(let i=d;i<ED.cur.props.length;i++)edSelAjoute(i);
+    ED.pick=d;edUI();return true;}
   const h=edHit(ED.mx,ED.my);
   if(!h)return false;
   edPhoto();
@@ -7053,7 +7157,8 @@ function edEdge(x,y){
   if(Math.abs(y-B.y)<m)return'y';if(Math.abs(y-B.b)<m)return'b';
   return null;
 }
-function edDown(px,py,right){
+function edDown(px,py,right,mod){
+  mod=mod||{};
   if(ED.kind==='piece'){
     if(ED.sous==='porte'){edPhoto();const n=edPorte(px,py);ED.dernier=n?(n+' mur(s) percé(s)'):'aucun mur ici';edUI();return;}
     if(right){ // clic droit : on enleve le mur sous le curseur
@@ -7074,12 +7179,47 @@ function edDown(px,py,right){
       if(!ED.cur.bounds){const B=edBounds();ED.cur.bounds={x:B.x,y:B.y,r:B.r,b:B.b};}
       ED.dragEdge=e;return;}}
   const h=edHit(px,py);
-  if(right){if(h){edPhoto();h.list.splice(h.i,1);edUI();}return;}
+  /* Alt : on choisit un bloc. Le premier Alt pose l'ancre, le second prend
+     tout ce qu'il y a entre les deux dans l'ordre de la liste. */
+  if(mod.alt&&ED.kind==='prop'&&h&&h.list===ED.cur.props){
+    /* Premier Alt : on pose l'ancre. Second Alt : on prend tout le bloc et
+       l'ancre se leve, pour que l'Alt suivant reparte d'une page blanche. */
+    if(ED.ancre>=0&&ED.ancre<ED.cur.props.length&&ED.ancre!==h.i){
+      edSelBloc(ED.ancre,h.i);ED.ancre=-1;
+      ED.dernier=ED.sel.length+' props sélectionnés';}
+    else{edSelVide();edSelAjoute(h.i);ED.ancre=h.i;
+      ED.dernier='ancre posée — Alt sur le dernier du bloc';}
+    ED.pick=h.i;edUI();return;}
+  /* Maj sur le vide : on trace un rectangle de selection. */
+  if(mod.shift&&ED.kind==='prop'&&!h){
+    ED.band={x0:px,y0:py,x1:px,y1:py};return;}
+  /* Maj sur un prop : on l'ajoute ou on l'enleve de la selection. */
+  if(mod.shift&&ED.kind==='prop'&&h&&h.list===ED.cur.props){
+    if(edSelA(h.i))ED.sel=ED.sel.filter(i=>i!==h.i);else edSelAjoute(h.i);
+    ED.ancre=h.i;ED.pick=h.i;ED.dernier=ED.sel.length+' props sélectionnés';edUI();return;}
+  if(right){if(h){edPhoto();
+      if(ED.kind==='prop'&&edSelA(h.i)&&ED.sel.length>1){
+        const morts=new Set(ED.sel);
+        ED.cur.props=ED.cur.props.filter((_,i)=>!morts.has(i));
+        edSelVide();ED.pick=-1;}
+      else h.list.splice(h.i,1);
+      edUI();}return;}
   if(h){edPhoto();
+    /* Attention a l'ordre : edDevant() REORDONNE la liste pour remonter le
+       prop au premier plan, ce qui invaliderait tous les indices retenus.
+       Quand on empoigne un prop du lot, on ne reordonne donc pas. */
+    const lot=(h.list===ED.cur.props&&edSelA(h.i)&&(ED.sel||[]).length>1);
     let hi=h.i;
-    if(h.list===ED.cur.props)hi=edDevant(h.i);else ED.pick=-1;
-    ED.drag={list:h.list,i:hi,dx:h.list[hi].x-px,dy:h.list[hi].y-py};edUI();return;}
-  ED.pick=-1;
+    if(h.list!==ED.cur.props)ED.pick=-1;
+    else if(!lot)hi=edDevant(h.i);
+    if(lot){
+      ED.drag={list:h.list,i:hi,dx:h.list[hi].x-px,dy:h.list[hi].y-py,
+               bloc:edSelProps().map(o=>({o,dx:o.x-px,dy:o.y-py}))};
+    }else{
+      if(h.list===ED.cur.props)edSelVide();
+      ED.drag={list:h.list,i:hi,dx:h.list[hi].x-px,dy:h.list[hi].y-py};}
+    edUI();return;}
+  ED.pick=-1;edSelVide();
   edPhoto();
   if(ED.kind==='enemy')ED.cur.enemies.push({t:ED.selE,x:edSnap(px),y:edSnap(py)});
   else if(ED.kind==='prop'){
@@ -7090,11 +7230,14 @@ function edDown(px,py,right){
 }
 function edMove(px,py){
   ED.mx=px;ED.my=py;
+  if(ED.band){ED.band.x1=px;ED.band.y1=py;return;}
   if(ED.draw){ED.draw.x1=edSnap(px);ED.draw.y1=edSnap(py);return;}
   if(ED.dragEdge){const b=ED.cur.bounds,v=ED.dragEdge;
     if(v==='x')b.x=clamp(edSnap(px),0,b.r-120);else if(v==='r')b.r=clamp(edSnap(px),b.x+120,960);
     else if(v==='y')b.y=clamp(edSnap(py),0,b.b-120);else b.b=clamp(edSnap(py),b.y+120,640);return;}
-  if(ED.drag){const o=ED.drag.list[ED.drag.i];o.x=edSnap(px+ED.drag.dx);o.y=edSnap(py+ED.drag.dy);return;}
+  if(ED.drag){
+    if(ED.drag.bloc){for(const q of ED.drag.bloc){q.o.x=edSnap(px+q.dx);q.o.y=edSnap(py+q.dy);}return;}
+    const o=ED.drag.list[ED.drag.i];o.x=edSnap(px+ED.drag.dx);o.y=edSnap(py+ED.drag.dy);return;}
   // pinceau : en glissant on depose une suite de props espaces
   if(ED.peint&&ED.kind==='prop'){
     const x=edSnap(px),y=edSnap(py),[w0,h0]=propDims(ED.selP,ED.poseSc),ec=Math.max(20,Math.min(w0,h0)*PX*.8);
@@ -7112,6 +7255,20 @@ function edRotate(){
   ED.rotQ=((ED.rotQ||0)+1)%4;ED.kind='prop';edStore();edUI();return'outil';
 }
 function edUp(){
+  if(ED.band){
+    const b=ED.band,x0=Math.min(b.x0,b.x1),x1=Math.max(b.x0,b.x1),
+          y0=Math.min(b.y0,b.y1),y1=Math.max(b.y0,b.y1);
+    ED.band=null;
+    if(x1-x0>6&&y1-y0>6){
+      edSelVide();
+      ED.cur.props.forEach((o,i)=>{
+        const[w0,h0]=propDims(o.k,o.s),w=w0*PX,h=h0*PX;
+        // on prend un prop des que sa boite touche le rectangle
+        if(o.x+w/2>x0&&o.x-w/2<x1&&o.y>y0&&o.y-h<y1)edSelAjoute(i);});
+      ED.ancre=-1;
+      ED.pick=ED.sel.length?ED.sel[0]:-1;
+      ED.dernier=ED.sel.length+' props sélectionnés';}
+    edUI();return;}
   if(ED.draw){const d=ED.draw,x=Math.min(d.x0,d.x1),y=Math.min(d.y0,d.y1),
     w=Math.abs(d.x1-d.x0),h=Math.abs(d.y1-d.y0);
     if(w>=10&&h>=10){edPhoto();
@@ -7142,7 +7299,24 @@ function edRender(){
   list.sort((a,b)=>a.y-b.y);for(const o of list)o.f();
   R.x=old.x;R.y=old.y;R.r=old.r;R.b=old.b;
   // le prop selectionne : on voit tout de suite lequel la glissiere regle
-  if(ED.pick>=0&&ED.pick<r.props.length){
+  /* Les props retenus : liseré plein, et le nom du groupe au-dessus. */
+  if((ED.sel||[]).length){
+    ctx.save();
+    for(const i of ED.sel){const o=r.props[i];if(!o)continue;
+      const[w0,h0]=propDims(o.k,o.s),w=w0*PX,h=h0*PX;
+      ctx.fillStyle='rgba(255,210,90,.16)';ctx.fillRect(o.x-w/2-2,o.y-h-2,w+4,h+4);
+      ctx.strokeStyle='rgba(255,210,90,.95)';ctx.lineWidth=2;
+      ctx.strokeRect(o.x-w/2-2,o.y-h-2,w+4,h+4);
+      if(o.g){ctx.fillStyle='rgba(255,210,90,.95)';ctx.font='700 11px Tahoma,Verdana,sans-serif';
+        ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(o.g,o.x,o.y-h-6);}}
+    ctx.restore();}
+  if(ED.band){const b=ED.band;
+    ctx.save();ctx.strokeStyle='rgba(255,210,90,.95)';ctx.lineWidth=2;ctx.setLineDash([6,4]);
+    ctx.fillStyle='rgba(255,210,90,.10)';
+    ctx.fillRect(Math.min(b.x0,b.x1),Math.min(b.y0,b.y1),Math.abs(b.x1-b.x0),Math.abs(b.y1-b.y0));
+    ctx.strokeRect(Math.min(b.x0,b.x1),Math.min(b.y0,b.y1),Math.abs(b.x1-b.x0),Math.abs(b.y1-b.y0));
+    ctx.setLineDash([]);ctx.restore();}
+  if(ED.pick>=0&&ED.pick<r.props.length&&!(ED.sel||[]).length){
     const o=r.props[ED.pick],[w0,h0]=propDims(o.k,o.s),w=w0*PX,h=h0*PX;
     ctx.save();ctx.strokeStyle='rgba(120,220,255,.95)';ctx.lineWidth=2;ctx.setLineDash([7,5]);
     ctx.strokeRect(o.x-w/2-2,o.y-h-2,w+4,h+4);ctx.setLineDash([]);
@@ -7490,7 +7664,7 @@ bossSeqs(){const o={};for(const[k,D]of Object.entries(BOSSDEF))o[k]=D.seq.filter
     synRares:Object.entries(vuS).filter(([k,v])=>v<=n*.01).map(([k,v])=>k+' ('+v+')'),
     dpsParArme:Object.fromEntries(Object.entries(dpsAvec).map(([k,v])=>[k,med(v)]))
   };
-},themesEtage(){return LEVELS.map((l,i)=>({etage:l.code,themes:themesDe(i),rue:!!l.rue}))},meubles(){return Object.keys(MSA.r)},poolEtage(){const p=[];for(const v of LEVELS[floorL].w)for(let i=0;i<v.length;i+=2)if(!p.includes(v[i]))p.push(v[i]);return p},impactsN(){return impacts.length},bossDiag(){const e=enemies.find(x=>x.boss);return e?{nom:e.def.name,pv:Math.round(e.hp),mode:e.mode,cr:e.def.cr||null,taille:bossDims(e).map(Math.round)}:null},forceTir(){for(const e of enemies)if(e.gen&&e.gen.duo)e.fire=-.01;return enemies.length},diagTir(){const e=enemies.find(x=>x.gen&&x.gen.duo);return e?{beh:e.gen.beh,fire:+(e.fire||0).toFixed(2),cr:e.gen.cr}:null},attaques(){return enemies.filter(e=>e.gen&&e.gen.cr&&(e.atkT||0)>0).map(e=>({k:e.gen.cr,t:+e.atkT.toFixed(2)}))},detecter(){return edDetecter()},etageAuto(){return edEtageAuto()},appliquerUser(){userApply();return ROOMS.length},piece:(x,y,w,h)=>edPiece(x,y,w,h),porte:(x,y)=>edPorte(x,y),etageTexte(){return SORTIE},descendre(){return descendre()},get etageCode(){return LEVELS[floorL].code},appari(t,x,y,d){spawnQ.push({type:t,x,y,t:d||1.1,t0:d||1.1});return spawnQ.length},get file(){return spawnQ.map(q=>({t:+q.t.toFixed(2),type:q.type}))},get CH(){return CH},hd:(c,N)=>plancheHD(c,N),agrandir:(d,w,h,N)=>agrandirPx(d,w,h,N),get RS(){return RS},videProps(){const n=props.length;props.length=0;return n},get interceptions(){return BOUCN},get balles(){const h=hb();return eproj.map(b=>({d:Math.round(Math.hypot(b.x-h.x,b.y-h.y)),r:b.r,w:b.wait||0}))},get facing(){return[+(P.fx||0).toFixed(2),+(P.fy||0).toFixed(2)]},tirSur(dx,dy){const m=Math.hypot(dx,dy)||1,h=hb();eproj.push({x:h.x+dx/m*42,y:h.y+dy/m*42,vx:-dx/m*150,vy:-dy/m*150,r:7,life:9,age:0,kind:'tear',k:'orb'});return eproj.length},get bouclier(){return{n:stats.bouclier|0,r:BOUC_R,angle:+BOUC_A.toFixed(2),actif:+(P.boucT||0).toFixed(2)}},get kick(){return{x:Math.round(kick.x),y:Math.round(kick.y)}},get hitstop(){return +hitstop.toFixed(3)},get shells(){return shells.length},edOut:{annuler:()=>edAnnuler(),refaire:()=>edRefaire(),suppr:()=>edSupprSous(),dup:()=>edDupliquerSous(),pousse:(x,y)=>edPousser(x,y),miroir:()=>edMiroir(),semer:n=>edSemer(n),bordure:()=>edBordure(),pile:()=>[EDUNDO.length,EDREDO.length]},statOf(k){return stats[k]||0},set(k,v){T[k]=v;return T[k]},get T(){return JSON.parse(JSON.stringify(T))},get armes(){return WKEYS.slice()},aimDir(x,y){const m=Math.hypot(x,y)||1;P.fx=x/m;P.fy=y/m;return[P.fx,P.fy]},setInv(v){P.inv=v;return P.inv},bomb(){return jetBombe()},get bombes(){return bombes.map(b=>({x:Math.round(b.x),y:Math.round(b.y),rad:Math.round(b.rad),t:+b.t.toFixed(2)}))},get nbBombes(){return stats.bombs|0},setBombes(v){stats.bombs=v;return stats.bombs},pat(nom,n){eproj.length=0;const x=R.cx,y=R.cy;if(nom==='ring')ring(x,y,n,120,Math.random()*6.28,'tear');else if(nom==='curve')curveRing(x,y,n,120,0,1.2,'tear');else if(nom==='burst')burstRing(x,y,n,60,.5,120,'tear');else if(nom==='flower')flower(x,y,n,3,110,0,'tear');else if(nom==='wall')wall('t',120,'tear');const a=eproj.map(b=>(b.vx||b.vy)?Math.atan2(b.vy,b.vx):(b.go!==undefined&&typeof b.go==='number'?b.go:Math.atan2(b.y-y,b.x-x))).sort((p,q)=>p-q);let gmax=0;for(let i=0;i<a.length;i++){const d=(i===a.length-1?a[0]+6.2832:a[i+1])-a[i];if(d>gmax)gmax=d;}return{n:eproj.length,trou:+gmax.toFixed(2),xs:eproj.map(b=>Math.round(b.x))};},forceTransf(n){return forceTransf(n)},get skin(){return trSkin()},levels(){return LEVELS.map(l=>({name:l.name,w:l.w}))},diagContact(){if(!enemies.length)return null;const e=enemies[0],h=hb();return{grace:+(e.grace||0).toFixed(2),inv:!!e.inv,z:Math.round(e.z||0),r:e.r,d:Math.round(Math.hypot(e.x-h.x,(e.y-e.r*.4)-h.y)),seuil:Math.round(e.r*.75+HB_R),hb:{x:Math.round(h.x),y:Math.round(h.y)},e:{x:Math.round(e.x),y:Math.round(e.y)}}},get shots(){return SHOTS},get flags(){return{carcasse:stats.carcasse|0,frenzy:stats.frenzy|0,meute:stats.meute|0,puppet:stats.puppet|0,phenix:stats.phenix|0}},enemyAt(){return enemies.length?{x:Math.round(enemies[0].x),y:Math.round(enemies[0].y),hp:Math.round(enemies[0].hp),r:Math.round(enemies[0].r)}:null},hp(){return P.hp},setHp(v){P.hp=v;return P.hp},hit(){P.inv=0;hurt(99,P.x+40,P.y);return P.hp},esc(){return +((stats.puppet?.72:1)*((stats.slowmo&&P.firing)?.55:1)).toFixed(2)},spawn(t,x,y){const e=mk(t,x,y);if(floor&&floor.mapMode){e.room=cur;e.home={x:R.x,r:R.r,y:R.y,b:R.b};}enemies.push(e);return enemies.length},enemyHp(){return enemies.length?Math.round(enemies[0].hp):null},get transf(){return trOn.slice()},get teinte(){return trTeinte()},transfList(){return TRANSF.map(t=>({n:t.n,tag:t.tag,need:t.need}))},salve(w){P.weapon=w;P.arms[w]=P.arms[w]||1;const n0=tears.length;shoot(1,0);const s=tears.slice(n0).map(t=>({a:+Math.atan2(t.vy,t.vx).toFixed(3),v:Math.round(Math.hypot(t.vx,t.vy)),life:+t.life.toFixed(2),wob:t.wob|0,pierce:t.pierce|0}));tears.length=n0;return s;},get stats(){return{dmg:+stats.dmg.toFixed(3),rateM:+stats.rateM.toFixed(3),speedM:+stats.speedM.toFixed(3),nAdd:stats.nAdd|0,fam:stats.fam|0,bounce:stats.bounce|0,orbit:stats.orbit|0}},drawItem(){newItem(0,0);return item?ITEMS[item.idx].n:null},giveAll(){for(let i=0;i<ITEMS.length;i++){ITEMS[i].f(stats);owned.push(i);}checkSyn();return owned.length},addProp(nom,w,h,block){const k='t'+Math.random().toString(36).slice(2,8);const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#c42a35';g.fillRect(0,0,w,h);g.fillStyle='#ffe9a8';g.fillRect(2,2,w-4,4);USER.props[k]={name:nom,src:c.toDataURL('image/webp',.9),w,h,block:block?1:0};UIMG['p:'+k]=loadImg(USER.props[k].src);userStore();return k;},propInfo(k){const u=USER.props[k];return u?{name:u.name,w:u.w,h:u.h,sc:u.sc||1,keep:!!u.keep,jeu:!!u.jeu,dims:propDims(k)}:null},setScale(k,v){USER.props[k].sc=v;userStore();return propDims(k)},setKeep(k,v){USER.props[k].keep=v?1:0;userStore();return !!USER.props[k].keep},fichierJeu(){return propsPersoFile()},gameProps(){return Object.keys(USER.props).filter(k=>USER.props[k].jeu)},owned(){return owned.slice()},get SYN(){return SYN.map(y=>({n:y.n}))},setItems(ns){owned=[];trOn=[];for(const nm of ns){const i=ITEMS.findIndex(x=>x.n===nm);if(i<0)return'INCONNU:'+nm;owned.push(i);}P.arms={};synOn=[];checkSyn();return synOn.slice()},itemNames(){return ITEMS.map(i=>i.n)},itagOf(n){return ITAG[n]||null},cols(){return props.map(p=>({k:p.k,deco:!!p.deco,x0:Math.round(p.col.x0),y0:Math.round(p.col.y0),x1:Math.round(p.col.x1),y1:Math.round(p.col.y1)}))},rot:{dims:(k,s)=>propDims(k,s),box:(k,x,y,s)=>{const m=makeProp(k,x,y,s);return{x0:Math.round(m.col.x0),y0:Math.round(m.col.y0),x1:Math.round(m.col.x1),y1:Math.round(m.col.y1)}},key:k=>rotK(k),press:()=>edRotate(),at:(x,y)=>{ED.mx=x;ED.my=y;}},ed:{open:()=>edOpen(),close:()=>edClose(),ui:()=>edUI(),down:(x,y,r)=>edDown(x,y,r),move:(x,y)=>edMove(x,y),up:()=>edUp(),set:(k,v)=>{ED[k]=v;edUI();}},floodT(n){for(let i=0;i<n;i++){const a=Math.random()*6.2832;tears.push({x:P.x+Math.cos(a)*rnd(10,120),y:P.y+Math.sin(a)*rnd(10,90),vx:Math.cos(a)*40,vy:Math.sin(a)*40,kind:'tear',age:0,life:9,z:16,dmg:1,r:7,bounce:0,ally:1});}return tears.length},flood(n){for(let i=0;i<n;i++){const a=Math.random()*6.2832;eproj.push({x:P.x+Math.cos(a)*rnd(10,120),y:P.y+Math.sin(a)*rnd(10,90),vx:Math.cos(a)*60,vy:Math.sin(a)*60,r:6,life:9,age:0,kind:'tear'});}return eproj.length},get sp(){const b=cv.getBoundingClientRect();return{x:b.left+(P.x-camX)/W*b.width,y:b.top+(P.y-camY)/H*b.height,s:b.width/W};},weapon(k){P.weapon=k;P.arms[k]=(P.arms[k]||0)+1;checkSyn();return synOn.slice()},ray(nb,a){fireRay(10,nb,P.x,P.y-14,a===undefined?(P.aimA||0):a);return lasers.filter(l=>l.ray).map(l=>l.pts.map(q=>[Math.round(q.x),Math.round(q.y)]))},boxes(){return props.filter(p=>p.obst).map(p=>{const c=p.art||p.col;return{x0:Math.round(c.x0),y0:Math.round(c.y0),x1:Math.round(c.x1),y1:Math.round(c.y1)}})},get R(){return{x:Math.round(R.x),y:Math.round(R.y),r:Math.round(R.r),b:Math.round(R.b)}},roll(){P.rollWant=true;return{cd:P.rollCd,t:P.rollT}},get rolling(){return{t:P.rollT||0,cd:P.rollCd||0,inv:P.inv||0}},get fams(){return fams.map(f=>f.role)},get rays(){return lasers.filter(l=>l.ray).map(l=>l.pts.length-1)},get occ(){const o=playerCache();return o?{top:Math.round(o.top),h:Math.round(o.h||0),plein:!!o.plein,py:Math.round(P.y)}:null},obstacles(){return props.filter(p=>p.obst).length},get reactions(){return Object.keys(REACTSEEN)},get axes(){return{orbs:orbs.length,mines:mines.length,allies:allies.length,orbit:stats.orbit|0,mine:stats.mine|0,summon:stats.summon|0}},item(n){const i=ITEMS.findIndex(x=>x.n===n);if(i<0)return false;ITEMS[i].f(stats);owned.push(i);checkSyn();return true;},setArms(a){P.arms={};for(const k of a)P.arms[k]=(P.arms[k]||0)+1;synOn=[];for(const y of SYN)if(synOk(y))synOn.push(y.n);return synOn.slice();},get prof(){return prof()},get ED(){return ED},get USER(){return USER},get roomsCount(){return ROOMS.length},dose(v){stats.dose=v;},bullets(){return eproj.length},tears(){return tears.length},parts(){return parts.length},killRoom(){for(const e of enemies.slice())if(e.room===cur)killEnemy(e);},count(){return enemies.length},rooms(){return floor.list.map(r=>({id:r.id,type:r.type,cx:(r.w.x0+r.w.x1)/2,cy:(r.w.y0+r.w.y1)/2,cleared:r.cleared}))},tp(x,y){P.x=x;P.y=y;},get P(){return{x:P.x,y:P.y,area:cur&&cur.id,open:doorsOpen,n:enemies.length}},pill(){dropPill(P.x+40,P.y);dropPill(P.x-40,P.y);},exitRoom,get floor(){return floor},get cur(){return cur},get state(){return state},kill(){for(const e of enemies.slice())killEnemy(e);spawnQ=[];},setOpen(){doorsOpen=true;}};
+},themesEtage(){return LEVELS.map((l,i)=>({etage:l.code,themes:themesDe(i),rue:!!l.rue}))},meubles(){return Object.keys(MSA.r)},poolEtage(){const p=[];for(const v of LEVELS[floorL].w)for(let i=0;i<v.length;i+=2)if(!p.includes(v[i]))p.push(v[i]);return p},impactsN(){return impacts.length},bossDiag(){const e=enemies.find(x=>x.boss);return e?{nom:e.def.name,pv:Math.round(e.hp),mode:e.mode,cr:e.def.cr||null,taille:bossDims(e).map(Math.round)}:null},forceTir(){for(const e of enemies)if(e.gen&&e.gen.duo)e.fire=-.01;return enemies.length},diagTir(){const e=enemies.find(x=>x.gen&&x.gen.duo);return e?{beh:e.gen.beh,fire:+(e.fire||0).toFixed(2),cr:e.gen.cr}:null},attaques(){return enemies.filter(e=>e.gen&&e.gen.cr&&(e.atkT||0)>0).map(e=>({k:e.gen.cr,t:+e.atkT.toFixed(2)}))},detecter(){return edDetecter()},etageAuto(){return edEtageAuto()},appliquerUser(){userApply();return ROOMS.length},piece:(x,y,w,h)=>edPiece(x,y,w,h),porte:(x,y)=>edPorte(x,y),etageTexte(){return SORTIE},descendre(){return descendre()},get etageCode(){return LEVELS[floorL].code},appari(t,x,y,d){spawnQ.push({type:t,x,y,t:d||1.1,t0:d||1.1});return spawnQ.length},get file(){return spawnQ.map(q=>({t:+q.t.toFixed(2),type:q.type}))},get CH(){return CH},hd:(c,N)=>plancheHD(c,N),agrandir:(d,w,h,N)=>agrandirPx(d,w,h,N),get RS(){return RS},videProps(){const n=props.length;props.length=0;return n},get interceptions(){return BOUCN},get balles(){const h=hb();return eproj.map(b=>({d:Math.round(Math.hypot(b.x-h.x,b.y-h.y)),r:b.r,w:b.wait||0}))},get facing(){return[+(P.fx||0).toFixed(2),+(P.fy||0).toFixed(2)]},tirSur(dx,dy){const m=Math.hypot(dx,dy)||1,h=hb();eproj.push({x:h.x+dx/m*42,y:h.y+dy/m*42,vx:-dx/m*150,vy:-dy/m*150,r:7,life:9,age:0,kind:'tear',k:'orb'});return eproj.length},get bouclier(){return{n:stats.bouclier|0,r:BOUC_R,angle:+BOUC_A.toFixed(2),actif:+(P.boucT||0).toFixed(2)}},get kick(){return{x:Math.round(kick.x),y:Math.round(kick.y)}},get hitstop(){return +hitstop.toFixed(3)},get shells(){return shells.length},edOut:{sel:()=>(ED.sel||[]).slice(),band:(x0,y0,x1,y1)=>{edDown(x0,y0,false,{shift:1});edMove(x1,y1);edUp();return (ED.sel||[]).length;},altClic:(x,y)=>{edDown(x,y,false,{alt:1});edUp();return{sel:(ED.sel||[]).length,ancre:ED.ancre};},groupes:()=>edGroupes(),grNouveau:nom=>{const p=window.prompt;window.prompt=()=>nom;try{edGroupeNouveau();}finally{window.prompt=p;}return edGroupes();},grVers:g=>{edGroupeVers(g);return edGroupes();},grSel:g=>{edGroupeSel(g);return (ED.sel||[]).length;},grDissoudre:g=>{edGroupeDissoudre(g);return edGroupes();},grSupprimer:g=>{edGroupeSupprimer(g);return edGroupes();},annuler:()=>edAnnuler(),refaire:()=>edRefaire(),suppr:()=>edSupprSous(),dup:()=>edDupliquerSous(),pousse:(x,y)=>edPousser(x,y),miroir:()=>edMiroir(),semer:n=>edSemer(n),bordure:()=>edBordure(),pile:()=>[EDUNDO.length,EDREDO.length]},statOf(k){return stats[k]||0},set(k,v){T[k]=v;return T[k]},get T(){return JSON.parse(JSON.stringify(T))},get armes(){return WKEYS.slice()},aimDir(x,y){const m=Math.hypot(x,y)||1;P.fx=x/m;P.fy=y/m;return[P.fx,P.fy]},setInv(v){P.inv=v;return P.inv},bomb(){return jetBombe()},get bombes(){return bombes.map(b=>({x:Math.round(b.x),y:Math.round(b.y),rad:Math.round(b.rad),t:+b.t.toFixed(2)}))},get nbBombes(){return stats.bombs|0},setBombes(v){stats.bombs=v;return stats.bombs},pat(nom,n){eproj.length=0;const x=R.cx,y=R.cy;if(nom==='ring')ring(x,y,n,120,Math.random()*6.28,'tear');else if(nom==='curve')curveRing(x,y,n,120,0,1.2,'tear');else if(nom==='burst')burstRing(x,y,n,60,.5,120,'tear');else if(nom==='flower')flower(x,y,n,3,110,0,'tear');else if(nom==='wall')wall('t',120,'tear');const a=eproj.map(b=>(b.vx||b.vy)?Math.atan2(b.vy,b.vx):(b.go!==undefined&&typeof b.go==='number'?b.go:Math.atan2(b.y-y,b.x-x))).sort((p,q)=>p-q);let gmax=0;for(let i=0;i<a.length;i++){const d=(i===a.length-1?a[0]+6.2832:a[i+1])-a[i];if(d>gmax)gmax=d;}return{n:eproj.length,trou:+gmax.toFixed(2),xs:eproj.map(b=>Math.round(b.x))};},forceTransf(n){return forceTransf(n)},get skin(){return trSkin()},levels(){return LEVELS.map(l=>({name:l.name,w:l.w}))},diagContact(){if(!enemies.length)return null;const e=enemies[0],h=hb();return{grace:+(e.grace||0).toFixed(2),inv:!!e.inv,z:Math.round(e.z||0),r:e.r,d:Math.round(Math.hypot(e.x-h.x,(e.y-e.r*.4)-h.y)),seuil:Math.round(e.r*.75+HB_R),hb:{x:Math.round(h.x),y:Math.round(h.y)},e:{x:Math.round(e.x),y:Math.round(e.y)}}},get shots(){return SHOTS},get flags(){return{carcasse:stats.carcasse|0,frenzy:stats.frenzy|0,meute:stats.meute|0,puppet:stats.puppet|0,phenix:stats.phenix|0}},enemyAt(){return enemies.length?{x:Math.round(enemies[0].x),y:Math.round(enemies[0].y),hp:Math.round(enemies[0].hp),r:Math.round(enemies[0].r)}:null},hp(){return P.hp},setHp(v){P.hp=v;return P.hp},hit(){P.inv=0;hurt(99,P.x+40,P.y);return P.hp},esc(){return +((stats.puppet?.72:1)*((stats.slowmo&&P.firing)?.55:1)).toFixed(2)},spawn(t,x,y){const e=mk(t,x,y);if(floor&&floor.mapMode){e.room=cur;e.home={x:R.x,r:R.r,y:R.y,b:R.b};}enemies.push(e);return enemies.length},enemyHp(){return enemies.length?Math.round(enemies[0].hp):null},get transf(){return trOn.slice()},get teinte(){return trTeinte()},transfList(){return TRANSF.map(t=>({n:t.n,tag:t.tag,need:t.need}))},salve(w){P.weapon=w;P.arms[w]=P.arms[w]||1;const n0=tears.length;shoot(1,0);const s=tears.slice(n0).map(t=>({a:+Math.atan2(t.vy,t.vx).toFixed(3),v:Math.round(Math.hypot(t.vx,t.vy)),life:+t.life.toFixed(2),wob:t.wob|0,pierce:t.pierce|0}));tears.length=n0;return s;},get stats(){return{dmg:+stats.dmg.toFixed(3),rateM:+stats.rateM.toFixed(3),speedM:+stats.speedM.toFixed(3),nAdd:stats.nAdd|0,fam:stats.fam|0,bounce:stats.bounce|0,orbit:stats.orbit|0}},drawItem(){newItem(0,0);return item?ITEMS[item.idx].n:null},giveAll(){for(let i=0;i<ITEMS.length;i++){ITEMS[i].f(stats);owned.push(i);}checkSyn();return owned.length},addProp(nom,w,h,block){const k='t'+Math.random().toString(36).slice(2,8);const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#c42a35';g.fillRect(0,0,w,h);g.fillStyle='#ffe9a8';g.fillRect(2,2,w-4,4);USER.props[k]={name:nom,src:c.toDataURL('image/webp',.9),w,h,block:block?1:0};UIMG['p:'+k]=loadImg(USER.props[k].src);userStore();return k;},propInfo(k){const u=USER.props[k];return u?{name:u.name,w:u.w,h:u.h,sc:u.sc||1,keep:!!u.keep,jeu:!!u.jeu,dims:propDims(k)}:null},setScale(k,v){USER.props[k].sc=v;userStore();return propDims(k)},setKeep(k,v){USER.props[k].keep=v?1:0;userStore();return !!USER.props[k].keep},fichierJeu(){return propsPersoFile()},gameProps(){return Object.keys(USER.props).filter(k=>USER.props[k].jeu)},owned(){return owned.slice()},get SYN(){return SYN.map(y=>({n:y.n}))},setItems(ns){owned=[];trOn=[];for(const nm of ns){const i=ITEMS.findIndex(x=>x.n===nm);if(i<0)return'INCONNU:'+nm;owned.push(i);}P.arms={};synOn=[];checkSyn();return synOn.slice()},itemNames(){return ITEMS.map(i=>i.n)},itagOf(n){return ITAG[n]||null},cols(){return props.map(p=>({k:p.k,deco:!!p.deco,x0:Math.round(p.col.x0),y0:Math.round(p.col.y0),x1:Math.round(p.col.x1),y1:Math.round(p.col.y1)}))},rot:{dims:(k,s)=>propDims(k,s),box:(k,x,y,s)=>{const m=makeProp(k,x,y,s);return{x0:Math.round(m.col.x0),y0:Math.round(m.col.y0),x1:Math.round(m.col.x1),y1:Math.round(m.col.y1)}},key:k=>rotK(k),press:()=>edRotate(),at:(x,y)=>{ED.mx=x;ED.my=y;}},ed:{open:()=>edOpen(),close:()=>edClose(),ui:()=>edUI(),down:(x,y,r)=>edDown(x,y,r),move:(x,y)=>edMove(x,y),up:()=>edUp(),set:(k,v)=>{ED[k]=v;edUI();}},floodT(n){for(let i=0;i<n;i++){const a=Math.random()*6.2832;tears.push({x:P.x+Math.cos(a)*rnd(10,120),y:P.y+Math.sin(a)*rnd(10,90),vx:Math.cos(a)*40,vy:Math.sin(a)*40,kind:'tear',age:0,life:9,z:16,dmg:1,r:7,bounce:0,ally:1});}return tears.length},flood(n){for(let i=0;i<n;i++){const a=Math.random()*6.2832;eproj.push({x:P.x+Math.cos(a)*rnd(10,120),y:P.y+Math.sin(a)*rnd(10,90),vx:Math.cos(a)*60,vy:Math.sin(a)*60,r:6,life:9,age:0,kind:'tear'});}return eproj.length},get sp(){const b=cv.getBoundingClientRect();return{x:b.left+(P.x-camX)/W*b.width,y:b.top+(P.y-camY)/H*b.height,s:b.width/W};},weapon(k){P.weapon=k;P.arms[k]=(P.arms[k]||0)+1;checkSyn();return synOn.slice()},ray(nb,a){fireRay(10,nb,P.x,P.y-14,a===undefined?(P.aimA||0):a);return lasers.filter(l=>l.ray).map(l=>l.pts.map(q=>[Math.round(q.x),Math.round(q.y)]))},boxes(){return props.filter(p=>p.obst).map(p=>{const c=p.art||p.col;return{x0:Math.round(c.x0),y0:Math.round(c.y0),x1:Math.round(c.x1),y1:Math.round(c.y1)}})},get R(){return{x:Math.round(R.x),y:Math.round(R.y),r:Math.round(R.r),b:Math.round(R.b)}},roll(){P.rollWant=true;return{cd:P.rollCd,t:P.rollT}},get rolling(){return{t:P.rollT||0,cd:P.rollCd||0,inv:P.inv||0}},get fams(){return fams.map(f=>f.role)},get rays(){return lasers.filter(l=>l.ray).map(l=>l.pts.length-1)},get occ(){const o=playerCache();return o?{top:Math.round(o.top),h:Math.round(o.h||0),plein:!!o.plein,py:Math.round(P.y)}:null},obstacles(){return props.filter(p=>p.obst).length},get reactions(){return Object.keys(REACTSEEN)},get axes(){return{orbs:orbs.length,mines:mines.length,allies:allies.length,orbit:stats.orbit|0,mine:stats.mine|0,summon:stats.summon|0}},item(n){const i=ITEMS.findIndex(x=>x.n===n);if(i<0)return false;ITEMS[i].f(stats);owned.push(i);checkSyn();return true;},setArms(a){P.arms={};for(const k of a)P.arms[k]=(P.arms[k]||0)+1;synOn=[];for(const y of SYN)if(synOk(y))synOn.push(y.n);return synOn.slice();},get prof(){return prof()},get ED(){return ED},get USER(){return USER},get roomsCount(){return ROOMS.length},dose(v){stats.dose=v;},bullets(){return eproj.length},tears(){return tears.length},parts(){return parts.length},killRoom(){for(const e of enemies.slice())if(e.room===cur)killEnemy(e);},count(){return enemies.length},rooms(){return floor.list.map(r=>({id:r.id,type:r.type,cx:(r.w.x0+r.w.x1)/2,cy:(r.w.y0+r.w.y1)/2,cleared:r.cleared}))},tp(x,y){P.x=x;P.y=y;},get P(){return{x:P.x,y:P.y,area:cur&&cur.id,open:doorsOpen,n:enemies.length}},pill(){dropPill(P.x+40,P.y);dropPill(P.x-40,P.y);},exitRoom,get floor(){return floor},get cur(){return cur},get state(){return state},kill(){for(const e of enemies.slice())killEnemy(e);spawnQ=[];},setOpen(){doorsOpen=true;}};
 requestAnimationFrame(loop);
 })();
 </script>

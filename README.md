@@ -739,6 +739,34 @@ porte du haut.
 L'une est l'outil d'urgence, l'autre l'outil de piège. Un encart l'explique au
 premier vrai combat.
 
+## Sélection multiple et groupes dans l'éditeur
+
+Trois façons de prendre plusieurs props à la fois :
+
+- **Maj + glisser** : un rectangle de sélection. Un prop est pris dès que sa
+  boîte touche le rectangle.
+- **Maj + clic** : ajoute ou retire un prop du lot.
+- **Alt sur le premier, Alt sur le dernier** : tout le bloc entre les deux,
+  dans l'ordre de la liste. Le second Alt lève l'ancre, pour que le suivant
+  reparte d'une page blanche.
+
+Le lot se **déplace**, se **redimensionne** (molette ou +/−), se **duplique**
+et se **supprime** d'un bloc.
+
+Un piège qu'il a fallu désamorcer : cliquer un prop appelle `edDevant()`, qui
+le **remonte au premier plan en réordonnant la liste** — ce qui invaliderait
+tous les indices retenus. Quand on empoigne un prop du lot, on ne réordonne
+donc pas.
+
+### Les groupes
+
+Un groupe est un **nom porté par le prop** (`o.g`), pas une liste d'indices :
+il survit aux ajouts, aux suppressions, au réordonnancement et au
+rechargement de la salle. Le panneau liste les groupes avec leur effectif et,
+pour chacun : **sélectionner**, **y mettre la sélection** (c'est le passage
+d'une catégorie à l'autre), **dissoudre** (les props restent) et **supprimer**
+(les props partent). L'annulation couvre tout ça.
+
 ## La molette redimensionne
 
 Dans l'éditeur, la molette au-dessus d'un prop change sa taille — aussi
