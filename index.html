@@ -682,6 +682,18 @@ addEventListener('keydown',e=>{
   }
 });
 addEventListener('keyup',e=>{keys[e.code]=false});
+/* Dans l'editeur, la molette redimensionne le prop sous le curseur — aussi
+   directement qu'on le deplace. Maj pour aller vite. Au-dessus du panneau
+   lateral, la molette fait defiler la liste comme d'habitude. */
+addEventListener('wheel',e=>{
+  if(!ED.on)return;
+  if(e.target.closest&&e.target.closest('#ed'))return;
+  const q=toCv(e);ED.mx=q.x;ED.my=q.y;
+  if(!edPropVise())return;
+  e.preventDefault();
+  const f=e.deltaY<0?(e.shiftKey?1.12:1.04):(e.shiftKey?1/1.12:1/1.04);
+  edTaille(f,undefined,1);
+},{passive:false});
 // le clic molette ouvre le defilement automatique dans le navigateur
 addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault();});
 addEventListener('mousedown',e=>{if(e.button===1&&!ED.on)e.preventDefault();});
@@ -6511,10 +6523,19 @@ function edPropVise(){
   const i=ED.pick;
   return(i>=0&&i<ED.cur.props.length)?ED.cur.props[i]:null;
 }
-function edTaille(f,abs){
+/* Une molette de redimensionnement laisse quarante crans par geste : une
+   photo par cran remplirait la pile d'annulation. On n'en garde qu'une par
+   demi-seconde, ce qui fait une annulation par geste. */
+let EDPH=0;
+function edPhotoDouce(){
+  const t=performance.now();
+  if(t-EDPH<500)return;
+  EDPH=t;edPhoto();
+}
+function edTaille(f,abs,douce){
   const o=edPropVise();
   if(!o)return false;
-  edPhoto();
+  if(douce)edPhotoDouce();else edPhoto();
   const v=abs!==undefined?abs:(o.s||1)*f;
   o.s=Math.round(Math.max(.1,Math.min(5,v))*100)/100;
   edUI();return true;

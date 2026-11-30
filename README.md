@@ -667,6 +667,16 @@ porte du haut.
 L'une est l'outil d'urgence, l'autre l'outil de piège. Un encart l'explique au
 premier vrai combat.
 
+## La molette redimensionne
+
+Dans l'éditeur, la molette au-dessus d'un prop change sa taille — aussi
+directement qu'on le déplace. Maj pour aller vite. Au-dessus du panneau
+latéral, elle fait défiler la liste comme d'habitude.
+
+Un geste de molette, c'est quarante crans : une photo d'annulation par cran
+aurait rempli la pile. On n'en garde qu'une par demi-seconde, soit **une
+annulation par geste** (mesuré : six crans → deux entrées, pas six).
+
 ## Ctrl+Z dans l'éditeur, sur un clavier AZERTY
 
 `e.code` est la **position** de la touche, pas la lettre : sur un AZERTY, la
