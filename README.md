@@ -1,5 +1,10 @@
 # The Last Dose — THE GAME
 
+> **Direction du jeu :** l'histoire et le cahier des charges vivent dans
+> [`DIRECTION.md`](DIRECTION.md). Le thème a changé — la drogue est abandonnée
+> au profit d'une histoire de **corruption**. Ce README-ci ne parle que de la
+> technique.
+
 Twin-stick shooter roguelite, inspiré de *The Binding of Isaac*.
 Thème : l'addiction et le sevrage.
 
