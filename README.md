@@ -18,10 +18,13 @@ un seul fichier.
 | Action | Clavier / souris | Tactile |
 |---|---|---|
 | Se déplacer | `Z Q S D` (WASD) | stick gauche |
-| Viser / tirer | flèches, ou maintenir la souris | stick droit |
+| Viser / tirer | maintenir la souris (visée libre), ou les flèches | stick droit |
 | Sprint | `Maj` | pousser le stick à fond |
 | Roulade (invincible) | `Espace` | double-tap à gauche |
-| Lancer une bombe | `E` | — |
+| Poser une bombe | `E` | — |
+| Lancer une bombe | clic molette | — |
+| Pause | `P` (automatique si la fenêtre perd le focus) | — |
+| Cacher les chiffres | `Tab` | — |
 | Réglages | `Échap` ou l'engrenage | engrenage |
 | Couper le son | `M` | — |
 
@@ -777,6 +780,53 @@ La silhouette est mise en miroir quand le joueur passe à droite.
 **Sa phase 2 arrivait trop tôt et trop fort.** Elle se déclenche maintenant à
 **15 % de PV** au lieu de 50, et ses salves perdent **deux balles** chacune.
 
+## Relecture complète : ce qui n'allait pas
+
+Le jeu a été repris comme si quelqu'un d'autre l'avait écrit. Les fautes de
+fond, par gravité :
+
+- **Gel complet.** Entrer dans une salle avec le Frisson à 70 % ou plus
+  plantait `spawnWave`, et la boucle ne redemandait plus d'image. La cause est
+  corrigée, et la boucle survit maintenant à une erreur.
+- **Tir à la souris dévié.** Chaque larme héritait de 85 % de la vitesse du
+  héros : en tirant de côté pendant une esquive, elle partait jusqu'à 26° à
+  côté du curseur. À la souris, seul l'élan dans l'axe du tir est gardé. Aux
+  flèches, rien ne change.
+- **Sprites.** Les planches étaient découpées sur une grille fixe : morceaux du
+  voisin, corps tronqués, mort d'une autre créature. Elles sont redécoupées par
+  silhouette (`tools/planches/`).
+- **Ordre d'affichage.** Les balles passaient derrière le héros, les cadavres
+  devant les vivants.
+- **La rue.** Images nettoyées, murs propres à chacune des trois rues, issues
+  condamnées par une barrière au lieu d'un rectangle noir.
+
+### L'écran
+
+L'agrandissement est entier, donc il reste des marges. Le HUD couvre désormais
+toute la fenêtre (`MGX`, `MGY`) et y range chiffres, armes et carte. Sur un
+écran sans marge, ils reviennent par-dessus le jeu et s'effacent dès qu'un
+personnage passe dessous (`sousHud`).
+
+### L'équilibre après la correction du tir
+
+Le pilote (`__ld.auto`) vise maintenant à la souris et contourne les meubles.
+Relevé par étage, équipement simulé, 1 à 7 parties terminées : c'est un ordre de grandeur.
+
+| | avant | après |
+|---|---|---|
+| 1A, sans bombe | environ une victoire sur deux | environ une victoire sur deux |
+| boss de 1B à 3B | 4 à 13 s | 7 à 21 s le plus souvent |
+| boss de 4B | 9 et 15 s | pas remesuré, le pilote n'y est pas arrivé à temps |
+
+Les boss suivent la puissance du joueur à l'exposant **0,80** et le commun à
+**0,56** (0,50 avant pour tous). Les balles gagnent 2,5 % de vitesse par étage
+après la rue, et les salles du fond ont toujours deux vagues.
+
+### Reste à faire
+
+En 3A et 3B, une partie des murs peints se traverse : les couloirs dégagés
+entre les portes coupent la carte importée.
+
 ## La rue
 
 1A ne montre plus que les trois silhouettes des dernières planches — le
@@ -913,7 +963,7 @@ salle). Les deux courbes n'ont rien à voir :
 
 Les PV ont désormais **deux termes** : le numéro de salle donne la montée de
 fond (×1,08 par salle), et la **puissance mesurée du joueur** donne le reste,
-amortie à la puissance 0,50. Doubler ses dégâts rend bien les ennemis plus
+amortie (exposant 0,50 à l'époque de ce relevé, 0,56 depuis). Doubler ses dégâts rend bien les ennemis plus
 durs — mais **×1,41, pas ×2**. Prendre un objet reste un gain net de 40 % ;
 il ne fait simplement plus disparaître le jeu.
 
@@ -944,8 +994,6 @@ donc on encaisse plus, et le +1 PV par salle nettoyée reste le filet.
 Pour tester plusieurs parties sans en jouer vingt à la main, le jeu embarque
 un pilote (`__ld.auto`) et un mode turbo (`__ld.turbo`) qui rejoue seize
 images par image. Il n'est pas bon — c'est voulu, il mesure un joueur moyen.
-Repère utile : avec l'ancien équilibre il mourait à l'étage 1A–1B ; avec le
-nouveau il atteint 2B.
 
 ## Les encarts d'explication
 
