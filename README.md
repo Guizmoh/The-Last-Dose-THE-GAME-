@@ -832,6 +832,18 @@ parmi cinq. Facultatif.
 
 Réglages : `CAS_T`, et les places dans `casiers` et `casY` de `PLANS.hop`.
 
+## Viser quand on est acculé
+
+- **Souris posée sur le héros** : le tir s'arrêtait net. Il part maintenant vers
+  le monstre le plus proche (moins de 170 px), sinon dans la dernière direction.
+- **Mortier** : la bombe tombe là où l'on vise, de 86 px à sa portée. Avant,
+  elle passait toujours par-dessus les monstres proches.
+- Mesuré au pilote : les 31 armes blessent toutes un groupe collé dans un angle.
+  Combats interminables (2B et 3A) : 0 sur 150.
+
+En 4A, vagues un peu plus fournies en tireurs : l'étage ne coûtait presque aucun
+cœur (0,01 par salle), il en coûte 0,17 à 0,37.
+
 ## Reprendre une partie
 
 À chaque descente, la partie est gardée dans le navigateur : objets, armes,

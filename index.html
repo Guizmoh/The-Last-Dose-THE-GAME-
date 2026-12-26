@@ -1810,9 +1810,9 @@ const LEVELS=[
  {code:'4A',name:'L’Overdose',sub:'Monde onirique · Rien n’a la bonne forme',art:0,grade:'',
   boss:'voix',
   themes:['vide','reserve','vide'],
-  w:[['cristal',2,'chienlab',2],['charognard',2,'araignee',1],['cristal',2,'drone_med',1,'drone',1],
-     ['griffu',2,'cobaye',1],['charognard',2,'cristal',1,'araignee',1],
-     ['cristal',2,'charognard',1,'griffu',1,'chienlab',2]]},
+  w:[['cristal',2,'chienlab',2,'drone',1],['charognard',2,'araignee',1,'cristal',2],['cristal',2,'drone_med',2,'drone',1],
+      ['griffu',2,'cobaye',1,'drone_med',1],['charognard',2,'cristal',2,'araignee',1],
+      ['cristal',3,'charognard',1,'griffu',1,'cobaye',1,'drone',1]]},
  {code:'4B',name:'La Dernière Dose',sub:'Le fond · Ce qui reste de toi',art:1,grade:'',
   boss:'dose',mini:'vide',
   themes:['vide','vide','reserve'],
@@ -2857,8 +2857,10 @@ function poseBreche(F){const D=F.D.breche;if(!D)return;
 function majBreche(dt){
   const F=floor,B=F.breche;if(!B)return;
   if(B.etat===2){B.fin=Math.min(1,B.fin+dt*1.4);return;}
-  if(cur!==F.K)return;
   const d=Math.hypot(P.x-B.x,P.y-B.y),R3=enemies.filter(e=>e.gen&&e.gen.racine);
+  // hors de vue elle ne compte plus pour cible : sinon les tirs guides la cherchent a travers les murs
+  if(B.etat===1)for(const e of R3)e.inv=cur===F.K&&d<700?0:1;
+  if(cur!==F.K)return;
   if(d<520&&Math.random()<dt*(B.etat?22:8)){const a=rnd(0,6.28);parts.push({x:B.x+Math.cos(a)*44,y:B.y+Math.sin(a)*26,vx:rnd(-10,10),vy:rnd(-90,-40),life:.8,max:.8,col:Math.random()<.5?'#ff4a5a':'#ff9a4a',size:rnd(2,4)});}
   if(!B.etat){
     if(d<125){B.etat=1;B.cr=.5;B.nr=3;for(const e of R3){e.inv=0;e.hp=e.max=mk('racine',0,0).hp;}SFX.breche();SFX.charge();shake=Math.max(shake,9);
@@ -3617,7 +3619,10 @@ function shoot(ax,ay){
   }else if(PAT==='guide'){           // une seule roquette, tenace
     sal.push({a:base,sm:.62,lm:2.2,ex:{homing:1,wob:0,boom:Math.max(1,W2.boom),r:9*T.tearSize*stats.sizeM*W2.size}});
   }else if(PAT==='lob'){                    // mortier : une bombe par salve
-    const port=120+Math.min(160,(W2.range||1)*110);
+    // la bombe tombe ou l'on vise, jamais plus loin que la portee ni sous ses propres pieds
+    let port=120+Math.min(160,(W2.range||1)*110),vd=P.souris&&P.viseD>12?P.viseD:0;
+    if(!vd){let dm=port;for(const e of enemies){if(e.inv)continue;const ex=e.x-P.x,ey=e.y-P.y,q=Math.hypot(ex,ey)||1;if(q<dm&&(ex*Math.cos(base)+ey*Math.sin(base))/q>.6){dm=q;vd=q;}}}
+    if(vd)port=clamp(vd,86,port);
     const tx=clamp(P.x+Math.cos(base)*port,R.x+16,R.r-16),
           ty=clamp(P.y+Math.sin(base)*port,R.y+16,R.b-16);
     lobs.push({x0:sx,y0:sy,x1:tx,y1:ty,t:0,d:.4,mienne:1,
@@ -3810,7 +3815,11 @@ function update(dt){
      fleches ; applique au curseur, il envoyait le tir a cote de la cible. Le
      decalage de 18 px compense la hauteur des larmes au-dessus du sol. */
   let souris=false;
-  if(mouse.down&&!ax&&!ay){ax=mouse.x+camX-P.x;ay=mouse.y+camY+18-P.y;souris=true;
+  if(mouse.down&&!ax&&!ay){ax=mouse.x+camX-P.x;ay=mouse.y+camY+18-P.y;P.viseD=Math.hypot(ax,ay);
+    // souris posee sur le heros : la visee ne veut plus rien dire, on prend le monstre le plus proche
+    if(Math.hypot(ax,ay)<12){let m=null,dm=170;for(const e of enemies){if(e.inv||e.decoy)continue;const q=Math.hypot(e.x-P.x,(e.boss?e.hcy:e.y)-P.y);if(q<dm&&q>1){dm=q;m=e;}}
+      if(m){ax=m.x-P.x;ay=(m.boss?m.hcy:m.y)-P.y;}else if(Math.hypot(ax,ay)<1){ax=Math.cos(P.aimA||0);ay=Math.sin(P.aimA||0);}}
+    souris=true;
     const l=Math.hypot(ax,ay);if(l<4){ax=ay=0;}else{ax/=l;ay/=l;}}
   P.souris=souris;
   if(ax||ay){if(!souris)[ax,ay]=snapAim(ax,ay);P.fx=ax;P.fy=ay;}
@@ -8668,7 +8677,7 @@ function autoPilote(dt){
     if(d<e.r+58){fx+=dx/d*1.6;fy+=dy/d*1.6;if(d<e.r+26)urgence=1;}}
   // 2. la cible
   let cib=null,dc=1e9;
-  for(const e of enemies){const d=Math.hypot(e.x-h.x,e.y-h.y);if(d<dc){dc=d;cib=e;}}
+  for(const e of enemies){if(e.inv&&e.gen&&e.gen.racine)continue;const d=Math.hypot(e.x-h.x,e.y-h.y);if(d<dc){dc=d;cib=e;}}
   mouse.down=false;
   if(cib){
     // il vise a la souris, comme un joueur
@@ -8785,7 +8794,9 @@ dote(o,w){/* on equipe le pilote comme une vraie partie l'aurait fait */
           dps:Math.round(puissance()*(PUIS0||20)),pv:P.hp};},
 
 
-turbo(v){TURBO=v|0;return TURBO;},descendre(){descendre();},casiers(){return floor&&floor.casiers&&floor.casiers.map(c=>({x:c.x,y:c.y,bon:c.bon,o:c.ouvert}));},breche(){const B=floor&&floor.breche;return B&&{x:B.x,y:B.y,pts:B.pts,etat:B.etat,n:B.n,rac:enemies.filter(e=>e.gen&&e.gen.racine).map(e=>Math.round(e.hp)),trig:floor.trig.filter(t=>!t.done).length,item:!!item};},decor(k){return props.filter(p=>p.k&&(!k||rotK(p.k)[0]===k)).map(p=>({k:rotK(p.k)[0],x:p.x,y:p.y,h:p.h}));},frappe(k,n){const p=props.find(p=>p.k&&rotK(p.k)[0]===k);if(p)toucheDecor(p,n);return p?[p.x,p.y]:null;},jets(){return cur&&cur.jets?cur.jets.length:0;},journaux(){return cur&&cur.journaux;},plante(){return props.filter(p=>p.k==='plant').length;},gene(v){const G=floor&&floor.gene;if(!G)return null;if(v!==undefined)G.t=v;return{x:G.x,y:G.y,t:+G.t.toFixed(2),etat:G.etat,v:G.v,grille:floor.grille,hall:floor.hall,item:!!item,n:enemies.length+spawnQ.length};},mourir(){P.inv=0;P.rollT=0;stats.bouclier=0;P.hp=1;for(let i=0;i<4&&state==='play';i++){P.inv=0;hurt(99,P.x,P.y);}},
+turbo(v){TURBO=v|0;return TURBO;},descendre(){descendre();},casiers(){return floor&&floor.casiers&&floor.casiers.map(c=>({x:c.x,y:c.y,bon:c.bon,o:c.ouvert}));},breche(){const B=floor&&floor.breche;return B&&{x:B.x,y:B.y,pts:B.pts,etat:B.etat,n:B.n,rac:enemies.filter(e=>e.gen&&e.gen.racine).map(e=>Math.round(e.hp)),trig:floor.trig.filter(t=>!t.done).length,item:!!item};},armesListe(){return['larmes',...WKEYS];},accule(k,x,y,L){/* une arme, un angle, des monstres colles : la touche-t-on ? */
+  enemies.length=0;spawnQ.length=0;tears.length=0;eproj.length=0;P.arms=k==='larmes'?{}:{[k]:1};P.weapon=k;profRaz();P.x=x;P.y=y;P.hp=stats.maxHp=999;P.inv=0;
+  for(const[t,a,b]of L){const e=mk(t,a,b);e.room=cur;e.home=chez();e.hp=e.max=5000;enemies.push(e);}return P.weapon;},vies(){return enemies.map(e=>Math.round(e.max-e.hp));},arme(){return P.weapon;},decor(k){return props.filter(p=>p.k&&(!k||rotK(p.k)[0]===k)).map(p=>({k:rotK(p.k)[0],x:p.x,y:p.y,h:p.h}));},frappe(k,n){const p=props.find(p=>p.k&&rotK(p.k)[0]===k);if(p)toucheDecor(p,n);return p?[p.x,p.y]:null;},jets(){return cur&&cur.jets?cur.jets.length:0;},journaux(){return cur&&cur.journaux;},plante(){return props.filter(p=>p.k==='plant').length;},gene(v){const G=floor&&floor.gene;if(!G)return null;if(v!==undefined)G.t=v;return{x:G.x,y:G.y,t:+G.t.toFixed(2),etat:G.etat,v:G.v,grille:floor.grille,hall:floor.hall,item:!!item,n:enemies.length+spawnQ.length};},mourir(){P.inv=0;P.rollT=0;stats.bouclier=0;P.hp=1;for(let i=0;i<4&&state==='play';i++){P.inv=0;hurt(99,P.x,P.y);}},
 journal(){
   /* Releve de partie : a chaque salle nettoyee, ou on en est et dans quel
      etat. C'est ce qu'on lit pour dire si une partie est jouable. */
