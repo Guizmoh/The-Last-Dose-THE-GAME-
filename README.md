@@ -175,29 +175,39 @@ queue derrière, et on recule le centre d'une demi-largeur pour que la tête
 tombe pile sur le projectile. Sans ça la traînée précédait le tir. Réglage
 *volt* pour revenir au zigzag d'avant.
 
-## Les étages d'hôpital et de maison sur leurs vraies cartes
+## L'hôpital et la maison, d'un seul tenant
 
-**3A** joue sur les six tuiles d'hôpital, **3B** sur les six de maison. Chaque
-salle tire une tuile et la garde.
+**3A** et **3B** ne sont plus une suite de salles tirées au sort sur des tuiles :
+ce sont les six images de chaque lieu, assemblées en **un étage continu** de
+1536 × 1024 qu'on parcourt à pied (`PLANS`, `startPlan`).
 
-Une salle est redessinée dans un tampon de 480×320, donc embarquer du 1024²
-ne sert à rien : chaque tuile est recadrée sur une bande 3:2 — un plan
-d'étage se lit très bien en large — puis réduite. **216 ko pour les douze.**
+**Un mur peint est un mur.** On ne décrit que le sol (salles, couloirs,
+seuils) ; tout le reste est plein, au pixel près (`planMurs`). Un mur oublié
+est donc impossible.
 
-Les murs sont calculés **hors ligne**, par le même procédé que l'outil de
-l'éditeur (le quart le plus sombre est du vide, le quart le plus clair qui
-borde ce vide est un mur, puis on perce les cloisons les plus minces jusqu'à
-ce que tout communique) et livrés avec l'image : 19 à 69 rectangles par
-tuile. Le jeu reçoit une carte jouable, pas un fond d'écran.
+- **Portes.** Celles de l'hôpital coulissent à l'approche et passent au rouge
+  quand la salle se ferme. Dans la maison, l'ouverture reste libre et une
+  porte n'apparaît que pendant le combat.
+- **Le hall et le salon sont verrouillés.** Le boss s'ouvre après 4 salles
+  nettoyées à l'hôpital, 3 dans la maison ; un bandeau dit combien il en reste.
+- **Les salles pas encore visitées restent dans l'ombre**, et des groupes
+  attendent dans les couloirs.
+- **Les types de salles changent à chaque partie**, le plan non.
+- **La maison est meublée** avec la planche de meubles, à l'échelle du plan
+  (`MAIDECO`). L'hôpital n'a que ce qui était peint sur ses images.
 
-Deux garde-fous :
+Trois garde-fous contre les blocages :
 
-- tout mur qui barrerait une des **quatre portes** de la salle est retiré au
-  chargement — une cloison en travers d'une porte enfermerait le joueur ;
-- **aucun décor posé ne tombe dans un mur** : un pot de fleurs planté dans une
-  fenêtre, ça se voit. Tout décor dont l'empreinte au sol touche un mur de la
-  tuile est retiré avant que les murs ne soient ajoutés. Les meubles qui
-  tiennent sur le sol libre, eux, restent.
+- un pas qui finirait dans un mur ou un meuble est **annulé** (`dedans`), pour
+  le héros comme pour les monstres. Sans ça, deux obstacles qui se touchent se
+  renvoient le corps coincé dans leur angle et l'éjectent hors de l'étage ;
+- **pas de poche derrière les meubles** : un monstre glissé derrière une
+  commode y était à l'abri des tirs, et la salle ne se rouvrait jamais. Un
+  meuble adossé est plein jusqu'au mur ;
+- un monstre n'apparaît jamais dans un mur (`placeLibre`).
+
+Corrigé au passage : **battre le boss de 3B terminait le jeu**. 4A et 4B
+étaient inaccessibles, et le vrai dernier boss ne déclenchait aucune fin.
 
 **Les teintes de couleur par étage ont été retirées.** Sépia, pourriture,
 égout, négatif, overdose : les huit étages jouent maintenant sur leur décor
@@ -822,10 +832,9 @@ Les boss suivent la puissance du joueur à l'exposant **0,80** et le commun à
 **0,56** (0,50 avant pour tous). Les balles gagnent 2,5 % de vitesse par étage
 après la rue, et les salles du fond ont toujours deux vagues.
 
-### Reste à faire
+### Murs de 3A et 3B
 
-En 3A et 3B, une partie des murs peints se traverse : les couloirs dégagés
-entre les portes coupent la carte importée.
+Corrigé depuis : voir « L'hôpital et la maison, d'un seul tenant ».
 
 ## La rue
 
