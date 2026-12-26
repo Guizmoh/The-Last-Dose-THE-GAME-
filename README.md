@@ -805,6 +805,19 @@ Au pilote, sans soin : tenu 10 fois sur 12 en 22 secondes au plus.
 Réglages : `GENE_T` (durée), `GENE_R` (rayon), `GENE_V` (moments des vagues) ;
 la place est dans `PLANS.ego.gene`.
 
+## Deuxième mission annexe : la brèche (2B)
+
+Au départ des Égouts B, une grille a cédé. Facultatif aussi.
+
+- **Ce qu'on voit** : un trou rougeoyant, des yeux au fond, trois tentacules.
+- **Ce qu'on fait** : s'approcher la réveille ; couper les trois racines pendant
+  qu'elle crache des monstres (quatre à la fois, neuf au plus).
+- **Ce que ça change** : les monstres du couloir prennent un gros coup, un
+  objet tombe, et il n'y a plus d'embuscade dans les couloirs de l'étage.
+
+Au pilote, sans soin : refermée 8 fois sur 8, en 1 à 23 secondes selon l'arme.
+Réglages : `BRE_MAX`, les PV de `racine` dans `GEN`, la place dans `PLANS.egb`.
+
 ## Reprendre une partie
 
 À chaque descente, la partie est gardée dans le navigateur : objets, armes,
