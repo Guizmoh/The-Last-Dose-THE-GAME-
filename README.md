@@ -79,7 +79,8 @@ de `rot`.
 
 Les **égouts** ont enfin leur propre décor : deux salles de souterrain
 (`assets/egout-1.png`, `egout-2.png`) — murs de pierre, grosse conduite de
-cuivre et son volant, eau verte, ponton de bois. 2A et 2B tournent dessus,
+cuivre et son volant, eau verte, ponton de bois. Elles restent dans l'éditeur (2A et 2B sont désormais
+d'un seul tenant),
 avec leurs murs livrés comme ceux des grandes cartes : 58 et 47 rectangles,
 50 obstacles mesurés en salle. Ils ne réutilisent plus la géométrie de
 l'hôpital reteintée.
@@ -735,10 +736,10 @@ coincé, parcours complet au clavier du départ jusqu'à 2B.
 
 ## Les monstres contournent les murs
 
-Sur les étages d'un seul tenant (2A, 3A, 3B), un monstre marchait tout droit
+Un monstre marchait tout droit
 vers toi. Séparé par un pilier, il poussait contre le mur, et la porte ne se
 rouvrait pas tant qu'il vivait. Une distance à pied est maintenant étalée
-depuis ta position, case de 32 px par case, cinq fois par seconde ; sans vue
+depuis ta position, par cases de 32 px (16 dans les salles séparées), cinq fois par seconde ; sans vue
 directe, le monstre descend cette pente. Les tireurs à pied avancent jusqu'à
 te voir.
 
@@ -747,8 +748,32 @@ te voir.
 | 2A, avec le détour | plus de 130 s | 24 s |
 | 3A, avec des tireurs qui se déplacent | 35 s | 13 s |
 
-La maison reste plus longue avec une arme faible tirée au sort (deux minutes
-au pire) : les monstres n'y sont pas coincés, ils encaissent.
+Le détour vaut maintenant pour tous les étages.
+
+## Les Égouts B d'un seul tenant
+
+Dans les deux anciennes salles de 2B, les murs invisibles ne suivaient pas le
+dessin : le héros marchait dessus et se faisait piéger. 2B reprend la carte
+de 2A **retournée**, départ ailleurs, eau brune, monstres plus nombreux. Le
+retournement et la teinte se font au chargement, sans image en plus.
+
+## Des tirs qui partent, des boss qui durent
+
+- Plaqué contre un mur, la balle naissait dans la pierre et mourait. Elle naît
+  maintenant devant les pieds, avec l'élan du déplacement réel, et un monstre
+  collé à toi est touché.
+- Les cracheurs et patients reculent moins : plus de poursuite sans fin.
+- Un boss tombait en six secondes ou en deux minutes selon l'arme. Les gros
+  coups sont amortis, et passé 40 s (26 s pour un mini-boss) il fatigue.
+- Le soin de la Surveillante la ramenait à ses PV de base, bien au-dessous de
+  ses PV réels aux étages avancés : elle se blessait en se soignant.
+
+| combats de plus de 50 s, au pilote | étage | nombre |
+|---|---|---|
+| | 1A | 0 sur 54 |
+| | 2A | 0 sur 56 |
+| | 2B | 2 sur 42 |
+| | 3A | 2 sur 75 |
 
 ## Lire ce qui se passe
 
@@ -941,7 +966,7 @@ compris :
 |---|---|---|---|
 | 1A, 1B | 3 décors de rue chacun | 13 à 18 | — |
 | 2A | ego1 à ego6 | 24 à 32 | 52 à 87 |
-| 2B | egout1, egout2 | 32 | 48 à 61 |
+| 2B (éditeur) | egout1, egout2 | 32 | 48 à 61 |
 | 3A | hop1 à hop6 | 14 à 28 | 21 à 34 |
 | 3B | mai1 à mai6 | 12 à 17 | 38 à 67 |
 | 4A, 4B | 1 décor chacun | 4 à 6 | — |
@@ -1152,7 +1177,7 @@ retenu au lieu du cadrage aveugle.
 
 Les murs sont détectés hors ligne comme pour les autres cartes. 2A les
 assemble d'un seul tenant (voir plus haut) ; les deux salles livrées avant
-elles restent pour 2B.
+elles restent dans l'éditeur.
 
 ### L'eau n'est pas du sol
 
