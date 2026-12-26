@@ -818,6 +818,20 @@ Au départ des Égouts B, une grille a cédé. Facultatif aussi.
 Au pilote, sans soin : refermée 8 fois sur 8, en 1 à 23 secondes selon l'arme.
 Réglages : `BRE_MAX`, les PV de `racine` dans `GEN`, la place dans `PLANS.egb`.
 
+## Troisième mission annexe : quelqu'un dans le casier (3A)
+
+Trois casiers dans le grand couloir de l'hôpital, à des places tirées au hasard
+parmi cinq. Facultatif.
+
+- **Ce qu'on perçoit** : l'un fait « toc toc toc », les autres « grrr… »
+  (au son et à l'écrit).
+- **Ce qu'on fait** : rester devant un casier 0,8 seconde pour l'ouvrir.
+- **Le bon** : quelqu'un de vivant, qui refuse de sortir. Il donne un objet, une
+  pilule, et le plan : les salles spéciales s'affichent sur la carte.
+- **Le mauvais** : un monstre en sort.
+
+Réglages : `CAS_T`, et les places dans `casiers` et `casY` de `PLANS.hop`.
+
 ## Reprendre une partie
 
 À chaque descente, la partie est gardée dans le navigateur : objets, armes,
