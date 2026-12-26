@@ -775,6 +775,21 @@ retournement et la teinte se font au chargement, sans image en plus.
 | | 2B | 2 sur 42 |
 | | 3A | 2 sur 75 |
 
+## Première mission annexe : le générateur (2A)
+
+Dans le couloir ouest des Égouts A, un générateur est en panne. Facultatif.
+
+- **Ce qu'on voit** : la machine fume, un écriteau « EN PANNE », un cercle au
+  sol, un éclair bleu sur la carte.
+- **Ce qu'on fait** : tenir le cercle 13 secondes. Le bruit attire trois
+  petites vagues. Sortir ne fait pas tout perdre, la jauge redescend lentement.
+- **Ce que ça change** : le hall du boss demande une salle de moins, et un
+  objet tombe à côté de toi.
+
+Au pilote, sans soin : tenu 10 fois sur 12 en 22 secondes au plus.
+Réglages : `GENE_T` (durée), `GENE_R` (rayon), `GENE_V` (moments des vagues) ;
+la place est dans `PLANS.ego.gene`.
+
 ## Reprendre une partie
 
 À chaque descente, la partie est gardée dans le navigateur : objets, armes,
