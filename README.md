@@ -775,6 +775,21 @@ retournement et la teinte se font au chargement, sans image en plus.
 | | 2B | 2 sur 42 |
 | | 3A | 2 sur 75 |
 
+## La rue répond
+
+| on touche | il se passe |
+|---|---|
+| baril rouge (2 balles) | il clignote une demi-seconde, puis saute : dégâts dans le cercle, toi compris |
+| bouche d'incendie (3) | un jet de dix secondes repousse les ennemis et arrête leurs balles |
+| poubelle, sac, carton, caisse, cône | ils cassent ; une fois sur dix, un soin |
+| voiture | l'alarme et les phares |
+| journal au sol | en marchant dessus, un titre satirique (`GAZETTE`) |
+
+Les balles ennemies déclenchent aussi le décor, et une explosion en entraîne
+une autre. Cela vaut partout où ces objets sont posés, éditeur compris. La
+grande plante n'est plus que dans la première salle, et les policiers
+arrivent plus souvent en 1A.
+
 ## Première mission annexe : le générateur (2A)
 
 Dans le couloir ouest des Égouts A, un générateur est en panne. Facultatif.
