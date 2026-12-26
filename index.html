@@ -750,6 +750,7 @@ addEventListener('keydown',e=>{
   if(state==='title'){
     if(e.code==='ArrowLeft'||e.code==='KeyA')charIdx=0;
     if(e.code==='ArrowRight'||e.code==='KeyD')charIdx=CH.length-1;
+    if(e.code==='KeyC'&&reprendre())return;
     if(e.code==='Enter'||e.code==='Space')choose(charIdx);
   }
 });
@@ -797,7 +798,7 @@ addEventListener('pointerdown',e=>{
   initAudio();const p=toCv(e);
   if(e.pointerType!=='mouse')isTouch=true;
   if(state==='dead'||state==='end'){if(deathT>1.2)startGame();return;}
-  if(state==='title'){choose(p.x<W/2?0:1);return;}
+  if(state==='title'){if(p.y>586&&p.y<634&&Math.abs(p.x-W/2)<230&&reprendre())return;choose(p.x<W/2?0:1);return;}
   if(e.button===1&&state==='play'&&P){jetBombe();e.preventDefault();return;}
   if(e.pointerType==='mouse'){mouse.down=true;mouse.x=p.x;mouse.y=p.y;return;}
   isTouch=true;
@@ -1284,6 +1285,13 @@ function drawW(k,x,y,sc=1){
   const g=WICO&&WICO[k];
   if(g){const w=g.width*PX*sc,h=g.height*PX*sc;ctx.drawImage(g,Math.round((x-w/2)/2)*2,Math.round((y-h)/2)*2,w,h);return;}
   const fr=WA.r[k];if(!fr)return;const w=fr[2]*PX*sc,h=fr[3]*PX*sc;ctx.drawImage(WI,fr[0],fr[1],fr[2],fr[3],Math.round((x-w/2)/2)*2,Math.round((y-h)/2)*2,w,h);}
+/* L'icone remplit sa case : les armes n'ont pas toutes la meme taille de
+   dessin, et les plus petites n'etaient qu'un point de couleur. */
+function drawWCase(k,cx,cy,cote){
+  const g=WICO&&WICO[k],fr=g?[0,0,g.width,g.height]:WA.r[k];if(!fr)return;
+  const z=Math.min(cote/fr[2],cote/fr[3],4),w=fr[2]*z,h=fr[3]*z;
+  ctx.save();ctx.imageSmoothingEnabled=z<1;
+  ctx.drawImage(g||WI,fr[0],fr[1],fr[2],fr[3],Math.round(cx-w/2),Math.round(cy-h/2),w,h);ctx.restore();}
 function boom(t){const nap=synOn.includes('Napalm'),rad=60+20*(t.boom||1);waves.push({x:t.x,y:t.y,t:0,boom:1});shake=Math.max(shake,5);SFX.hit();stain(1,t.x,t.y,rnd(0,6.28),.5,.6);burst(t.x,t.y,14,'#ffd23a',180,.4,3);
   for(const e of enemies.slice()){if(e.inv)continue;if(Math.hypot(e.x-t.x,(e.boss?e.hcy:e.y)-t.y)<rad+e.r){
     e.hp-=t.dmg*.8;e.flash=.13;if(nap)applyState(e,'burn',2.5);
@@ -2406,7 +2414,36 @@ function record(){
   BIL.rec=BIL.neuf?moi:r;
   if(BIL.neuf&&!AUTO&&!T.god)try{localStorage.setItem('larmes-record',JSON.stringify(moi));}catch(e){}
 }
+/* ---------- REPRENDRE UNE PARTIE ----------
+   Un point de reprise a chaque descente. On garde ce qui fait la partie :
+   objets, armes, PV, bilan. L'etage est retire au sort, le heros repart du
+   depart. Mourir ou finir efface la partie reprise, pas celle d'avant. */
+let REPRISE;const REPK='larmes-partie';let suivie=false;
+function lireReprise(){
+  if(REPRISE!==undefined)return REPRISE;
+  try{const d=JSON.parse(localStorage.getItem(REPK)||'null');
+    REPRISE=d&&d.v===1&&d.L>0&&d.L<LEVELS.length&&d.stats&&d.hp>0?d:null;}catch(e){REPRISE=null;}
+  return REPRISE;}
+function garderPartie(){
+  if(AUTO||location.hash||(T.useEdF&&ED.floor))return;
+  REPRISE={v:1,L:floorL,char:charIdx,hp:P.hp,arme:P.weapon,arms:P.arms,ph:P.phUsed||0,stats,
+    objets:owned.map(i=>ITEMS[i].n),tr:trOn,syn:synOn,puis:PUIS0,tues:BIL.tues,coups:BIL.coups,salles:cleared0,duree:time-START};
+  try{localStorage.setItem(REPK,JSON.stringify(REPRISE));suivie=true;}catch(e){}
+  REPRISE=undefined;}
+function oublierPartie(){if(!suivie)return;suivie=false;REPRISE=null;try{localStorage.removeItem(REPK);}catch(e){}}
+function reprendre(){
+  const d=lireReprise();if(!d||!loaded)return false;
+  charIdx=clamp(d.char|0,0,CH.length-1);startGame();
+  Object.assign(stats,d.stats);stats.last=time;
+  owned=(d.objets||[]).map(n=>ITEMS.findIndex(q=>q.n===n)).filter(i=>i>=0);
+  P.arms={};for(const k in d.arms)if(WEAPONS[k])P.arms[k]=d.arms[k];
+  P.weapon=WEAPONS[d.arme]?d.arme:'larmes';P.phUsed=d.ph;
+  trOn=(d.tr||[]).slice();synOn=(d.syn||[]).slice();PUIS0=d.puis||PUIS0;profRaz();
+  P.hp=clamp(d.hp,1,stats.maxHp);
+  BIL.tues=d.tues|0;BIL.coups=d.coups|0;cleared0=d.salles|0;START=time-(d.duree||0);
+  startFloor(d.L);suivie=true;REPRISE=undefined;return true;}
 function startGame(){
+  suivie=false;
   initAudio();
   START=time;FINT=0;
   stats={dmg:3.5,rateM:1,speedM:1,rangeM:1,sizeM:1,tsM:1,shots:'single',bounce:0,maxHp:6,dose:0,tol:0,euph:0,od:0,homing:0,wob:0,pierce:0,burn:0,culpa:0,ally:0,shroom:0,
@@ -2920,7 +2957,7 @@ let SORTIE=null,SORTIET=0;
 function descendre(){
   const t=LEVELS[floorL]&&LEVELS[floorL].sortie;
   SFX.door();flashWhite=.6;
-  startFloor(floorL+1);
+  startFloor(floorL+1);garderPartie();
   if(t){SORTIE=t;SORTIET=4.2;banner=null;}
 }
 function startFloor(L,how){ambEtage(L);
@@ -3148,7 +3185,7 @@ function hurt(dmg,sx,sy){
   const dx=P.x-sx,dy=P.y-sy,d=Math.hypot(dx,dy)||1;
   P.kx=dx/d*240;P.ky=dy/d*240;
   SFX.hurt();burst(P.x,P.y,8,'#d8404a',160,.5,3);fxBurst(P.x,P.y+P.r,.45);stain(0,P.x,P.y+8,rnd(0,6.28),.4,.8);
-  if(P.hp<=0){P.hp=0;state='dead';deathT=0;FINT=time;ambArret();stain(3,P.x,P.y+P.r,0,.8,.95);SFX.die();burst(P.x,P.y,30,'#f1e6cf',220,.9,4);}
+  if(P.hp<=0){P.hp=0;state='dead';oublierPartie();deathT=0;FINT=time;ambArret();stain(3,P.x,P.y+P.r,0,.8,.95);SFX.die();burst(P.x,P.y,30,'#f1e6cf',220,.9,4);}
 }
 function killEnemy(e){
   enemies.splice(enemies.indexOf(e),1);
@@ -3489,7 +3526,7 @@ function update(dt){
   frissonMaj(dt);
   {const md=mood();if(md!=='normal'&&md!=='tol'&&Math.random()<dt*22)parts.push({x:P.x+rnd(-14,14),y:P.y-rnd(0,44),vx:0,vy:-40,life:.5,max:.5,col:md==='euph'?'#b44cff':md==='od'?'#ff2a3a':'#9aa0a6',size:2});}
   if(P.hp<=1){P.hb=(P.hb||0)-dt;if(P.hb<=0){P.hb=.85;tone(60,.18,'sine',.14);tone(52,.2,'sine',.1,0,.16);}}
-  if(endT>0){endT-=dt;if(endT<=0){state='end';deathT=0;FINT=time;}}
+  if(endT>0){endT-=dt;if(endT<=0){state='end';oublierPartie();deathT=0;FINT=time;}}
   let ix=0,iy=0;
   if(keys.KeyW)iy--;if(keys.KeyS)iy++;if(keys.KeyA)ix--;if(keys.KeyD)ix++;
   let sprint=keys.ShiftLeft||keys.ShiftRight;
@@ -6510,13 +6547,13 @@ function hudArmes(){
     ctx.font=TITRE('600 13');ctx.fillStyle='#8f8272';ctx.fillText(ak.length?'ARMES':'ARME DE BASE',x+2,y);
     ak.forEach((k,i)=>{const cx=x+20+(i%3)*42,cy=y+48+Math.floor(i/3)*42;
       ctx.fillStyle='rgba(232,220,196,.06)';ctx.fillRect(cx-19,cy-34,38,38);
-      drawW(k,cx,cy,.72);
+      drawWCase(k,cx,cy-15,34);
       if(P.arms[k]>1){ctx.fillStyle='#ffe9a8';ctx.font=TITRE('600 13');ctx.textAlign='right';ctx.fillText('×'+P.arms[k],cx+18,cy-27);}});
     return;}
   if(!ak.length)return;
   ctx.save();if(sousHud(14,H-62,ak.length*44+16,50))ctx.globalAlpha=.35;
   ctx.fillStyle='rgba(4,3,6,.6)';ctx.fillRect(14,H-62,ak.length*44+16,50);
-  ak.forEach((k,i)=>{drawW(k,44+i*44,H-24,.8);
+  ak.forEach((k,i)=>{drawWCase(k,44+i*44,H-37,38);
     if(P.arms[k]>1){ctx.fillStyle='#ffe9a8';ctx.font=TITRE('600 15');ctx.textAlign='left';ctx.fillText('×'+P.arms[k],50+i*44,H-54);}});
   ctx.restore();
 }
@@ -6672,7 +6709,13 @@ function drawTitle(){
   ctx.fillText(isTouch?'Touche un personnage pour jouer':'Clique sur un personnage, ou ← → puis Entrée',W/2,530);
   if(RECT===undefined){try{RECT=JSON.parse(localStorage.getItem('larmes-record')||'null');}catch(e){RECT=null;}}
   ctx.font=TAPE('15');ctx.fillStyle='#8f8272';
-  ctx.fillText(RECT?('Record : '+(RECT.fin?'partie terminée':ETAGE(clamp(RECT.e|0,0,LEVELS.length-1)))+' · '+RECT.s+' salles · '+(RECT.k||0)+' ennemis'):'Échap : réglages et éditeur',W/2,566);
+  ctx.fillText(RECT?('Record : '+(RECT.fin?'partie terminée':ETAGE(clamp(RECT.e|0,0,LEVELS.length-1)))+' · '+RECT.s+' salles · '+(RECT.k||0)+' ennemis'):'Échap : réglages et éditeur',W/2,562);
+  const rp=lireReprise();
+  if(rp){const x0=W/2-230,y0=588;
+    ctx.fillStyle='rgba(26,18,28,.92)';ctx.fillRect(x0,y0,460,44);
+    ctx.strokeStyle='#8ce055';ctx.lineWidth=2;ctx.strokeRect(x0+1,y0+1,458,42);
+    ctx.font=TITRE('600 18');ctx.fillStyle='#bff29a';
+    ctx.fillText((isTouch?'Continuer : ':'C · Continuer : ')+LEVELS[rp.L].code+' · '+LEVELS[rp.L].name,W/2,y0+23);}
 }
 /* ---------- RECAPITULATIF DE PARTIE ----------
    Ce qu'on a construit, ce qu'on a declenche, et en combien de temps. Une
@@ -8447,7 +8490,7 @@ dote(o,w){/* on equipe le pilote comme une vraie partie l'aurait fait */
           dps:Math.round(puissance()*(PUIS0||20)),pv:P.hp};},
 
 
-turbo(v){TURBO=v|0;return TURBO;},
+turbo(v){TURBO=v|0;return TURBO;},descendre(){descendre();},mourir(){P.inv=0;P.rollT=0;stats.bouclier=0;P.hp=1;for(let i=0;i<4&&state==='play';i++){P.inv=0;hurt(99,P.x,P.y);}},
 journal(){
   /* Releve de partie : a chaque salle nettoyee, ou on en est et dans quel
      etat. C'est ce qu'on lit pour dire si une partie est jouable. */

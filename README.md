@@ -775,6 +775,17 @@ retournement et la teinte se font au chargement, sans image en plus.
 | | 2B | 2 sur 42 |
 | | 3A | 2 sur 75 |
 
+## Reprendre une partie
+
+À chaque descente, la partie est gardée dans le navigateur : objets, armes,
+PV, bilan. L'écran titre propose alors **Continuer** (touche C, clic ou
+toucher). On repart au début de l'étage. Mourir ou finir efface la partie ;
+en commencer une autre ne l'efface pas avant sa première descente. Les étages
+de l'éditeur et les départs de test ne sont pas gardés.
+
+Les icônes d'armes remplissent leur case : les plus petites n'étaient qu'un
+point de couleur.
+
 ## Lire ce qui se passe
 
 Une règle d'ordre : **ce qui fait mal se dessine en dernier**.
