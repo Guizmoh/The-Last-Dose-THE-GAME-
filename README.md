@@ -841,6 +841,16 @@ Réglages : `CAS_T`, et les places dans `casiers` et `casY` de `PLANS.hop`.
 - Mesuré au pilote : les 31 armes blessent toutes un groupe collé dans un angle.
   Combats interminables (2B et 3A) : 0 sur 150.
 
+- **Monstre collé au héros** : la balle naissait devant lui et sautait par-dessus,
+  surtout quand l'image ralentit. Le contact se juge maintenant sur tout le
+  trajet, depuis le corps du héros (`tearHits`, `t.ox/t.oy`). Dealer collé,
+  5 tirs : 0 dégât avant, 22 après.
+- **Canon à onde** : portée d'environ 35 px portée à 130. **Vrille** : un tir
+  droit s'ajoute au tourbillon. Contre Le Vieux avec cette seule arme : plus de
+  120 s avant, 27 à 66 s après.
+- **1B et 2A** : un renfort dans quelques vagues ; le 2A a enfin des tireurs dès
+  la deuxième vague.
+
 En 4A, vagues un peu plus fournies en tireurs : l'étage ne coûtait presque aucun
 cœur (0,01 par salle), il en coûte 0,17 à 0,37.
 

@@ -951,9 +951,9 @@ const WEAPONS={
  methadone:{n:'Méthadone',d:'Ralentit et affaiblit les ennemis touchés',dmg:.7,rate:1.2,spd:1.1,range:1,kind:'cold'},
  prisme:{n:'Prisme',d:'Rayon qui ricoche sur les murs et traverse tout',dmg:1.5,rate:.8,spd:1,range:1,kind:'ray'},
  /* pat : ces armes ne changent pas les chiffres, elles changent la FORME du jet */
- vrille:{n:'Vrille',d:'La salve tourne sur elle-même : un tourbillon qui balaie autour de toi',dmg:.5,rate:1.7,spd:.95,range:.85,kind:'tear',pat:'spiral'},
+ vrille:{n:'Vrille',d:'Un tir droit au cœur d’un tourbillon qui balaie autour de toi',dmg:.5,rate:1.7,spd:.95,range:.85,kind:'tear',pat:'spiral'},
  fil:{n:'Fil barbelé',d:'Deux fils qui s\'enroulent l\'un autour de l\'autre',dmg:.8,rate:1.2,spd:1.1,range:1.1,kind:'nail',pat:'wave'},
- onde:{n:'Canon à onde',d:'Un mur courbe de projectiles, court mais infranchissable',dmg:.4,rate:.5,spd:.8,range:.5,kind:'shard',pat:'arc'},
+ onde:{n:'Canon à onde',d:'Un mur courbe de projectiles, court mais infranchissable',dmg:.4,rate:.6,spd:.8,range:.9,kind:'shard',pat:'arc'},
  chaine:{n:'Lance-chaîne',d:'Les tirs s\'étirent en chaîne et traversent tout',dmg:.7,rate:.9,spd:1.3,range:1.2,kind:'bullet',pat:'chain'},
  mortier:{n:'Mortier',d:'Lobe des bombes à mèche · le souffle te touche aussi',dmg:2.2,rate:.4,spd:.9,range:.9,kind:'grenade',pat:'lob'},
  /* armes a gameplay particulier */
@@ -1778,14 +1778,14 @@ const LEVELS=[
   boss:'cmd',
   sortie:'Tu soulèves la plaque et tu plonges dans la bouche d’égout.',
   w:[['policier2',2,'came',2],['flic',2,'chienlab',2],
-     ['soldat',1,'policier2',1,'came',2],['chienlab',3,'toxico',2],
-     ['soldat',1,'flic',1,'chienlab',2],
-     ['policier2',2,'flic',1,'soldat',1,'chienlab',2]]},
+      ['soldat',1,'policier2',1,'came',3],['chienlab',3,'toxico',2,'policier2',1],
+      ['soldat',2,'flic',1,'chienlab',2],
+      ['policier2',2,'flic',1,'soldat',2,'chienlab',2]]},
  {code:'2A',name:'Les Égouts',sub:'Sous la ville · L’eau noire · Ça remue',art:0,grade:'',carte:'ego',map:1,plan:'ego',
   boss:'tisseuse',
   themes:['reserve','reserve','vide'],
-  w:[['rodeur',3],['nourrisson',3,'larve',2],['rampeur',1,'rodeur',2,'nourrisson',2],
-     ['larve',4,'nourrisson',2],['rodeur',2,'rampeur',1,'larve',2],['patient',1,'rodeur',2,'nourrisson',2]]},
+  w:[['rodeur',3],['nourrisson',3,'larve',2,'patient',1],['rampeur',1,'rodeur',2,'cracheur',1],
+      ['larve',4,'nourrisson',2,'patient',1],['rodeur',2,'rampeur',1,'cracheur',1,'larve',2],['patient',2,'rodeur',2,'nourrisson',2]]},
  {code:'2B',name:'Les Égouts profonds',sub:'Plus bas · Plus chaud · Tu ne sens plus tes mains',art:1,grade:'',map:1,plan:'egb',
   boss:'suture',mini:'manque',
   sortie:'Tes jambes lâchent. Le noir monte. Tu t’évanouis.',
@@ -3299,7 +3299,10 @@ function tearHits(e,t){
   if(e.inv)return false;
   if(e.boss)return!(e.mode==='teleport'&&e.st<.4)&&bossTouche(e,t.x,t.y,t.r);
   if(e.decoy)return Math.hypot(t.x-e.x,t.y-(e.y-40))<44+t.r;
-  const cy=e.gen?(e.y-(e.z||0)-(e.gen.fly?18:10)):e.y;return Math.hypot(t.x-e.x,t.y-cy)<e.r+t.r;
+  const cy=e.gen?(e.y-(e.z||0)-(e.gen.fly?18:10)):e.y;
+  if(t.ox===undefined)return Math.hypot(t.x-e.x,t.y-cy)<e.r+t.r;
+  const ux=t.x-t.ox,uy=t.y-t.oy,l2=ux*ux+uy*uy,k=l2?clamp(((e.x-t.ox)*ux+(cy-t.oy)*uy)/l2,0,1):0;
+  return Math.hypot(t.ox+ux*k-e.x,t.oy+uy*k-cy)<e.r+t.r;
 }
 function shootE(x,y,ang,spd,k,o){const v=spd*T.bulletSpeed*(1+(roomNum-1)*.02)*aggr();
   const b={x,y,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v,r:k==='pill'?5:4,life:7,k:k||'orb'};
@@ -3607,12 +3610,13 @@ function shoot(ax,ay){
   if(PAT==='spiral'){                       // vrille : la salve pivote a chaque tir
     const M=N+2;P.spin=(P.spin||0)+.62;
     for(let i=0;i<M;i++)sal.push({a:base+P.spin+i*6.2832/M,sm:.85,lm:.9});
+    sal.push({a:base,sm:1,lm:1.25});          // le coeur du tourbillon part ou l'on vise
   }else if(PAT==='wave'){                   // fil barbele : des fils qui s'enroulent
     const M=N+1;
     for(let i=0;i<M;i++)sal.push({a:base,sm:1,lm:1,ex:{wob:1,wph:i*6.2832/M}});
   }else if(PAT==='arc'){                    // canon a onde : un mur courbe
     const M=N*3;
-    for(let i=0;i<M;i++)sal.push({a:base+(M>1?(i/(M-1)-.5)*1.5:0),sm:.6,lm:.55});
+    for(let i=0;i<M;i++)sal.push({a:base+(M>1?(i/(M-1)-.5)*1.5:0),sm:.8,lm:.9});
   }else if(PAT==='chain'){                  // lance-chaine : les tirs s'etirent en ligne
     const M=N+2;
     for(let i=0;i<M;i++)sal.push({a:base,sm:1-i*.12,lm:1,ex:{pierce:1}});
@@ -3653,7 +3657,7 @@ function shoot(ax,ay){
   for(const q of sal){
     const a=q.a+rnd(-.025,.025);
     const TT=TS*q.sm;
-    const tr={x:sx,y:sy,vx:Math.cos(a)*TT+ivx,vy:Math.sin(a)*TT+ivy,kind:look,
+    const tr={nee:1,ox:P.x,oy:P.y,x:sx,y:sy,vx:Math.cos(a)*TT+ivx,vy:Math.sin(a)*TT+ivy,kind:look,
       age:0,life:T.range*stats.rangeM*W2.range*rnd(.95,1.05),z:20,dmg,r:7*T.tearSize*stats.sizeM*W2.size*(1+chg*.22),
       bounce:stats.bounce+W2.bounce,homing:stats.homing||W2.homing,wob:stats.wob||W2.bounce,wph:Math.random()*6.28,pierce:stats.pierce||W2.pierce,
       burn:stats.burn||W2.burn,poison:W2.poison,boom:W2.boom,culpa:stats.culpa,elec:stats.elec||W2.elec,
@@ -3817,8 +3821,9 @@ function update(dt){
   let souris=false;
   if(mouse.down&&!ax&&!ay){ax=mouse.x+camX-P.x;ay=mouse.y+camY+18-P.y;P.viseD=Math.hypot(ax,ay);
     // souris posee sur le heros : la visee ne veut plus rien dire, on prend le monstre le plus proche
-    if(Math.hypot(ax,ay)<12){let m=null,dm=170;for(const e of enemies){if(e.inv||e.decoy)continue;const q=Math.hypot(e.x-P.x,(e.boss?e.hcy:e.y)-P.y);if(q<dm&&q>1){dm=q;m=e;}}
-      if(m){ax=m.x-P.x;ay=(m.boss?m.hcy:m.y)-P.y;}else if(Math.hypot(ax,ay)<1){ax=Math.cos(P.aimA||0);ay=Math.sin(P.aimA||0);}}
+    if(Math.hypot(ax,ay)<12){let m=null,dm=170;for(const e of enemies){if(e.inv||e.decoy)continue;const q=Math.hypot(e.x-P.x,(e.boss?e.hcy:e.y)-P.y);if(q<dm){dm=q;m=e;}}
+      let a=m&&dm>.5?Math.atan2((m.boss?m.hcy:m.y)-P.y,m.x-P.x):m||Math.hypot(ax,ay)<4?P.aimA||0:null;      // toujours une vraie direction, meme colle
+      if(a!==null){ax=Math.cos(a)*20;ay=Math.sin(a)*20;}}
     souris=true;
     const l=Math.hypot(ax,ay);if(l<4){ax=ay=0;}else{ax/=l;ay/=l;}}
   P.souris=souris;
@@ -3942,6 +3947,10 @@ function update(dt){
     if(t.grav)for(const e of enemies){if(e.inv||e.boss)continue;
       const dx=t.x-e.x,dy=t.y-e.y,d2=Math.hypot(dx,dy);
       if(d2<100&&d2>4){e.x+=dx/d2*150*dt;e.y+=dy/d2*150*dt;}}
+    /* On garde d'ou elle vient : le contact se juge sur tout le trajet de
+       l'image, depuis le corps du heros pour la premiere. Sinon une balle
+       sautait par-dessus le monstre colle, d'autant plus que l'image est lente. */
+    if(t.nee)t.nee=0;else{t.ox=t.x;t.oy=t.y;}
     t.x+=t.vx*dt;t.y+=t.vy*dt;
     if(t.wob){const sw=Math.cos(t.age*14+t.wph)*200*dt,vn=Math.hypot(t.vx,t.vy)||1;t.x+=-t.vy/vn*sw;t.y+=t.vx/vn*sw;}
     if(t.danger){const h=hb();if(Math.hypot(t.x-h.x,t.y-t.z-h.y)<HB_R+t.r*.6&&P.inv<=0){hurt(1,t.x,t.y);tears.splice(i,1);continue;}}
@@ -3968,12 +3977,13 @@ function update(dt){
       const hp=arreteTir(t.x,t.y);
       if(hp&&!wx){
         if(t.bounce>0){const px=t.x-t.vx*dt,py=t.y-t.vy*dt;if(px<hp.col.x0||px>hp.col.x1)t.vx=-t.vx;else t.vy=-t.vy;t.x=px;t.y=py;wx=true;}
-        else{dead=true;tearPop(t);}
+        else{dead=true;t.mur=1;tearPop(t);}
         toucheDecor(hp);
       }
-      if(!dead&&wx){if(t.bounce>0){t.bounce--;SFX.pop();if(t.culpa)t.danger=1;}else{dead=true;tearPop(t);}}
-      if(!dead)for(const e of enemies){
-        if(!(t.hs&&t.hs.includes(e))&&tearHits(e,t)){
+      if(!dead&&wx){if(t.bounce>0){t.bounce--;SFX.pop();if(t.culpa)t.danger=1;}else{dead=true;t.mur=1;tearPop(t);}}
+      // arretee par un mur, elle a pu toucher quelqu'un juste avant
+      if(!dead||t.mur)for(const e of enemies){
+        if(!(t.mur&&e.room&&e.room!==cur)&&!(t.hs&&t.hs.includes(e))&&tearHits(e,t)){
           let dm=t.dmg*coefPortee(t);
           if(t.ramp)dm*=1+Math.min(1,t.age/t.life)*.9;                    // elan
           if(t.mark){                                                      // marque
