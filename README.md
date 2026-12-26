@@ -714,16 +714,60 @@ la même salle redonne toujours le même sol. Tout le reste du jeu garde le
 hasard normal. Mesuré : l'empreinte du calque de sol est identique après six
 crans de curseur, alors qu'elle changeait à chaque cran.
 
-## Les Égouts A en une seule carte
+## Les Égouts A : tes six images, d'un seul tenant
 
-2A n'est plus une suite de salles séparées : c'est **une grande carte en
-défilement continu** avec douze zones — départ, couloirs, salles de combat,
-sous-boss, trésor, armurerie, planque, boss. Chaque zone **se ferme quand on
-y entre et se rouvre une fois nettoyée**, et une minicarte en haut à droite
-montre où l'on en est.
+L'ancienne carte plaçait cinq salles annexes au hasard sur neuf emplacements.
+L'un d'eux, tout à gauche, s'ouvrait **exactement en face d'un mur** : une
+partie sur deux environ, on entrait dans une salle dont on ne ressortait pas.
+Cette carte est supprimée. 2A tourne maintenant sur les **six images
+d'égouts assemblées**, avec le même moteur que l'hôpital et la maison.
 
-Le moteur de carte continue existait déjà dans le jeu mais n'était branché
-sur aucun étage ; il suffisait de le réclamer.
+| | |
+|---|---|
+| salles | A, B, C à l'ouest · D au nord · E, F, G à l'est · H, l'îlot du boss |
+| départ | G, au sud-est |
+| fermeture | une **herse** tombe quand on entre, se lève une fois la salle finie |
+| boss | l'îlot central s'ouvre après trois salles nettoyées |
+| eau | arrête les corps, laisse passer les balles |
+
+Mesuré : toutes les salles atteignables à 100 %, aucune poche où rester
+coincé, parcours complet au clavier du départ jusqu'à 2B.
+
+## Les monstres contournent les murs
+
+Sur les étages d'un seul tenant (2A, 3A, 3B), un monstre marchait tout droit
+vers toi. Séparé par un pilier, il poussait contre le mur, et la porte ne se
+rouvrait pas tant qu'il vivait. Une distance à pied est maintenant étalée
+depuis ta position, case de 32 px par case, cinq fois par seconde ; sans vue
+directe, le monstre descend cette pente. Les tireurs à pied avancent jusqu'à
+te voir.
+
+| pilote équipé, combat le plus long | sans | avec |
+|---|---|---|
+| 2A, avec le détour | plus de 130 s | 24 s |
+| 3A, avec des tireurs qui se déplacent | 35 s | 13 s |
+
+La maison reste plus longue avec une arme faible tirée au sort (deux minutes
+au pire) : les monstres n'y sont pas coincés, ils encaissent.
+
+## Lire ce qui se passe
+
+Une règle d'ordre : **ce qui fait mal se dessine en dernier**.
+
+| avant | maintenant |
+|---|---|
+| tirs ennemis sous tes tirs et la fumée | toujours au-dessus de tout |
+| étincelles et nuages par-dessus les ennemis | au sol, sous les personnages |
+| nuages violets opaques | les tiens sont verts et transparents |
+| escorte violette, comme les balles ennemies | verte, jaune ou bleue |
+| halos qui s'additionnent jusqu'au blanc | plus il y a de tirs, plus chacun est discret |
+| ennemis sombres sur sol sombre | liseré clair, réglable (*Contour clair des ennemis*) |
+| sang rouge vif partout | vif dans l'air et sur les murs, sombre au sol |
+| bandeaux « SYNERGIE », « RÉACTION » sur la salle | dans la marge, sous la carte |
+
+Sous la carte, une ligne dit toujours quoi faire : le nombre d'ennemis
+restants, « Explore : encore 2 salles », « Va au boss ». Salle finie, des
+flèches au sol montrent les sorties, pâles vers une salle déjà nettoyée.
 
 ## Les dégâts selon la distance
 
@@ -1106,8 +1150,9 @@ certaines salles injouable, alors la fenêtre 3:2 **glisse vers le décor** :
 y=340 pour les trois du haut, y=0 pour celles du bas, 67 à 75 % de décor
 retenu au lieu du cadrage aveugle.
 
-Les murs sont détectés hors ligne comme pour les autres cartes. 2A tourne
-sur ses six salles ; les deux salles livrées avant elles restent pour 2B.
+Les murs sont détectés hors ligne comme pour les autres cartes. 2A les
+assemble d'un seul tenant (voir plus haut) ; les deux salles livrées avant
+elles restent pour 2B.
 
 ### L'eau n'est pas du sol
 
