@@ -10,3 +10,5 @@ Chacun se lance avec `node tools/essais/<nom>.js` (il faut Playwright et Chromiu
 | `lent.js <s> <niveau>` | ce qui fait durer un combat (1, 2 ou 8) |
 | `breche.js <s>` · `casiers2.js` | les missions du 2B et du 3A |
 | `accule.js <k> <n> [armes]` · `colle.js` | tirer sur un monstre collé au héros |
+| `surv.js <n>` · `survm.js` | l'escorte du 3B, réussie puis ratée |
+| `dureesbire.js <n> [niveaux]` | secondes de tir par sbire, sur des équipements tirés au hasard |

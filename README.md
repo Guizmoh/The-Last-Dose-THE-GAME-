@@ -880,6 +880,24 @@ Au pilote, 1A : 4 morts sur 10 (2 sur 9 avant).
   morceaux des trois rues existantes (`AVEN`, `monteAvenue`) : aucune image de plus.
 - `tools/essais/` contient les essais automatiques du jeu.
 
+## Mission annexe : le survivant (3B)
+
+Facultative, dans la maison. Quelqu'un se cache au fond du couloir ou dans le
+cagibi : c'est le personnage que tu n'as pas choisi.
+
+- Reste une seconde à côté : il te suit, dans tes pas, et t'attend dans le couloir
+  quand tu entres dans une salle.
+- Mène-le à la porte d'entrée, au sud (panneau SORTIE, point vert sur la carte).
+- Il encaisse quatre coups. Jusqu'à trois embuscades vous attendent en route.
+- Dehors : il te rend toute ta vie et laisse un objet et une pilule. S'il meurt, tu
+  perds seulement le cadeau. On peut aussi l'ignorer.
+
+Réglages : `PLANS.mai.survie`, `perron`, `SURV_PV`, `SURV_PAS`.
+
+**Plafond de vie des sbires** : jamais plus de 4,6 s de ton tir réel, plus 0,35 s
+par étage (×1,7 pour un géant). Sans lui, un joueur malchanceux aux objets passait
+10 à 13 s sur chaque ennemi des étages 3A et 3B.
+
 ## Reprendre une partie
 
 À chaque descente, la partie est gardée dans le navigateur : objets, armes,
