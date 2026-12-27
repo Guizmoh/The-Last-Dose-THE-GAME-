@@ -854,6 +854,20 @@ Réglages : `CAS_T`, et les places dans `casiers` et `casY` de `PLANS.hop`.
 En 4A, vagues un peu plus fournies en tireurs : l'étage ne coûtait presque aucun
 cœur (0,01 par salle), il en coûte 0,17 à 0,37.
 
+## Des sbires qui tiennent, et plus de soin gratuit
+
+- **Fin de salle** : on ne récupère plus de vie. Seul l'objet « Pansement » rend
+  encore un demi-cœur par salle vidée. Restent les demi-cœurs lâchés par les
+  monstres (6 %).
+- **Vie des monstres ordinaires** : multipliée par étage, de 2,2 en 1A à 4,8 en
+  4B (`SBIRE`, un chiffre par étage). Boss et mini-boss ne changent pas.
+
+| | 1A | 1B | 2A | 2B | 3A | 3B | 4A | 4B |
+|---|---|---|---|---|---|---|---|---|
+| `SBIRE` | 2,2 | 2,6 | 2,9 | 3,2 | 3,5 | 3,8 | 4,3 | 4,8 |
+
+Au pilote, 1A : 4 morts sur 10 (2 sur 9 avant).
+
 ## Reprendre une partie
 
 À chaque descente, la partie est gardée dans le navigateur : objets, armes,

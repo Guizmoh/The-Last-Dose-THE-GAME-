@@ -3197,6 +3197,10 @@ function waveDef(n,w){
    un tir, et a l'etage 4 les ennemis mouraient avant d'apparaitre.
    On mesure donc la puissance reelle, et les PV la suivent, amortie. */
 let PUIS0=0,EQ_B=1.08,EQ_A=.56,EQ_G=.80;
+/* LES SBIRES. Ce que la formule donne aux monstres ordinaires est multiplie
+   ici, etage par etage (1A, 1B, 2A... 4B). Les boss et mini-boss n'y passent
+   pas : ils ont deja leur duree a eux. */
+let SBIRE=[2.2,2.6,2.9,3.2,3.5,3.8,4.3,4.8];
 function puissance(){
   if(!stats)return 1;
   const p=prof();
@@ -3241,6 +3245,7 @@ function mk(type,x,y){
   if(type==='dealer'){e.r=18;e.hp=12;e.sp=95;e.fire=rnd(1,2);}
   if(type==='double'){e.r=16;e.hp=16;e.sp=105;e.st=0;e.dir=[0,1];e.boom=Math.random()<.3;e.adv=levelOf(roomNum)>=3||Math.random()<.2;if(e.adv)e.hp*=1.4;}
   if(e.hpMul)e.hp*=e.hpMul;
+  if(!grand&&!e.decoy&&!(e.gen&&e.gen.racine))e.hp*=SBIRE[levelOf(roomNum)]||1;
   e.hp*=hm;e.max=e.hp;return e;
 }
 function spawnWave(wi){
@@ -3871,7 +3876,8 @@ function update(dt){
       if(!cur||wave>=cur.waves.length){if(cur)cur.cleared=true;cleared0++;if(floor&&floor.mapMode){banner={n:'Salle nettoyée',d:'',t:1.4};hitstop=Math.max(hitstop,.12);}
         if(cur&&cur.type==='armory')newWeapon(R.cx,R.cy);
         doorsOpen=true;clearBullets(0,0,-1);lobs=[];clouds=[];SFX.door();shake=Math.max(shake,5);
-        P.hp=Math.min(stats.maxHp,P.hp+1+(stats.band?1:0));
+        // plus de soin gratuit en fin de salle : seul le Pansement en donne encore
+        if(stats.band)P.hp=Math.min(stats.maxHp,P.hp+1);
         const ty=cur?cur.type:'fight';
         if(ty==='boss'){
           // au dernier boss la partie s'arrete : une arme de plus ne sert a rien
@@ -8795,7 +8801,7 @@ essaiTir(){/* a quelle hauteur une larme tiree de cote touche-t-elle ? */
   return{corps:[Math.round(tete),Math.round(pieds)],
          touchable:y0===null?null:[Math.round(y0),Math.round(y1)],
          couverture:y0===null?0:Math.round(100*(y1-y0)/(pieds-tete))};},
-reglage(b,a,g){if(g!==undefined)EQ_G=g;if(b)EQ_B=b;if(a!==undefined)EQ_A=a;return[EQ_B,EQ_A];},butin(){return{item:!!item,arme:!!witem,pilules:pills.length};},
+sbire(L){if(L)SBIRE=L;return SBIRE;},reglage(b,a,g){if(g!==undefined)EQ_G=g;if(b)EQ_B=b;if(a!==undefined)EQ_A=a;return[EQ_B,EQ_A];},butin(){return{item:!!item,arme:!!witem,pilules:pills.length};},
 dote(o,w){/* on equipe le pilote comme une vraie partie l'aurait fait */
   for(let i=0;i<w;i++){const k=choisirArme();P.arms[k]=(P.arms[k]||0)+1;P.weapon=k;}
   for(let i=0;i<o;i++){const j=Math.random()*ITEMS.length|0;ITEMS[j].f(stats);owned.push(j);}
