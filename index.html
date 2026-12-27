@@ -131,6 +131,10 @@ canvas{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%
 const cv=document.getElementById('c'),gctx=cv.getContext('2d',{alpha:false}),hc=document.getElementById('h'),hctx=hc.getContext('2d');
 let ctx=gctx;const PX=2,BW=480,BH=320;
 const W=960,H=640,WALL=64,DOOR=40;
+/* Largeur de la salle a l'ecran unique, en pixels de jeu : 960 pour une salle
+   ordinaire, 1392 pour une grande avenue, ou la camera defile. */
+let SW=W;
+const ECH=2.5,MOFF=256,MW=2048,MH=1536,PNX=Math.ceil(MW*ECH/64),PNY=Math.ceil(MH*ECH/64);
 const R={x:WALL,y:WALL,w:W-2*WALL,h:H-2*WALL};R.r=R.x+R.w;R.b=R.y+R.h;R.cx=R.x+R.w/2;R.cy=R.y+R.h/2;
 let K=1,HK=1,GK=1,RS=1,RENDU=1,RSCAP=3,EDOPEN=false;const EDW=330;
 /* Marges autour du jeu, en unites du HUD, et leur decalage en pixels. */
@@ -1732,8 +1736,8 @@ function inRect(x,y,c,m=0){return x>c.x0-m&&x<c.x1+m&&y>c.y0-m&&y<c.y1+m;}
 let PLANF=null;const VIDEA=[];
 const planOn=()=>PLANF&&PLANF===floor&&state==='play';
 function murA(x,y,m){
-  const F=PLANF,x0=Math.max(0,(x-m)>>6),x1=Math.min(63,(x+m)>>6),y0=Math.max(0,(y-m)>>6),y1=Math.min(47,(y+m)>>6);
-  for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++)for(const r of F.cases[j*64+i]||VIDEA)if((!r.c||r.o<.45)&&inRect(x,y,r.col,m))return r;
+  const F=PLANF,x0=Math.max(0,(x-m)>>6),x1=Math.min(PNX-1,(x+m)>>6),y0=Math.max(0,(y-m)>>6),y1=Math.min(PNY-1,(y+m)>>6);
+  for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++)for(const r of F.cases[j*PNX+i]||VIDEA)if((!r.c||r.o<.45)&&inRect(x,y,r.col,m))return r;
   return null;}
 /* L'eau arrete les corps, pas les tirs : une balle passe au-dessus. */
 function surEau(x,y){if(planOn())for(const e of PLANF.eau)if(x>e.x0&&x<e.x1&&y>e.y0&&y<e.y1)return true;return false;}
@@ -1869,7 +1873,7 @@ function punch(g,w,h,ct,sh){
 }
 function graded(art,grade){
   const k=art+grade;if(GRC[k])return GRC[k];
-  const im=ROOMS[art].im,c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const g=c.getContext('2d');g.drawImage(im,0,0);
+  const A=ROOMS[art],im=A.avenue?monteAvenue(A.im,A.avenue):A.im,c=document.createElement('canvas');c.width=im.naturalWidth||im.width;c.height=im.naturalHeight||im.height;const g=c.getContext('2d');g.drawImage(im,0,0);
   if(grade){const d=g.getImageData(0,0,c.width,c.height),a=d.data;
     for(let i=0;i<a.length;i+=4){let r=a[i],gg=a[i+1],b=a[i+2];const L=.3*r+.59*gg+.11*b;
       if(grade==='sepia'){r=r*.55+(L*1.08+18)*.45;gg=gg*.55+(L*.92+6)*.45;b=b*.55+L*.7*.45;}
@@ -2038,7 +2042,7 @@ function tplRueAccident(v){const o=[];
   o.push(['cone',352,330],['cone',600,330],['cone',352,392],['cone',600,392]);
   o.push(['tire',430,404],['debris',566,250],['rubble',250,398]);
   o.push(['barrier_red',140,214],['barrier_red',830,214]);
-  o.push(['garbagebag',104,474],['trashcan',880,474],['hydrant',648,214],['bench',330,214]);
+  o.push(['garbagebag',104,474],['trashcan',880,474],['hydrant',648,214],['bench',374,214]);
   o.push(['barrel',560,214],['barrel',400,474],['cardboard',620,474]);
   return o;}
 function tplRueVide(v){const o=[];
@@ -2111,12 +2115,18 @@ function genProps(){
     :cur&&cur.type==='boss'?tplBoss:cur&&cur.type==='shop'?tplCalm:pick(TPLS[th]||TPLS.vide);
   const mir=ph?false:Math.random()<.5;
   const MX=rue?(x=>x):(x=>480+(x-480)*.886),MY=rue?(y=>y):(y=>120+(y-103)*.926);
-  for(const[k,x,y]of fn(v)){
+  let lot=fn(v);
+  /* Avenue : le plan de rue garde ses deux bouts, son milieu reste au
+     carrefour, et chaque troncon ajoute recoit le mobilier d'un autre plan. */
+  if(SW>W&&rue){const D2=AVL*PX,f2=pick(TPLS.rue.filter(q=>q!==fn&&q!==tplRueVide));
+    lot=lot.map(([k,x,y])=>[k,x<400?x:x>560?x+2*D2:x+D2,y]).concat(
+      f2(v).filter(q=>(q[1]>140&&q[1]<375)||(q[1]>585&&q[1]<820)).map(([k,x,y])=>[k,x<480?x+240:x+192,y,1]));}
+  for(const[k,x,y,plus]of lot){
     /* Les meubles de maison ne sortent QUE sur un etage de maison. Un lit de
        famille dans les egouts casserait l'univers aussi surement qu'un
        toxicomane dans l'hopital. La regle est ici, en un seul endroit. */
     if(MSA.r[rotK(k)[0]]&&th!=='maison')continue;
-    const p=makeProp(k,Math.round(MX(mir?960-x:x)/2)*2,Math.round(MY(y)/2)*2);
+    const p=makeProp(k,Math.round(MX(mir?SW-x:x)/2)*2,Math.round(MY(y)/2)*2);
     if(rue){                      // garder le decor entre les murs de CETTE rue
       const nx=Math.round(clamp(p.x,R.x+p.w/2+4,R.r-p.w/2-4)/2)*2,
             ny=y<R.cy-60?Math.max(p.y,R.y+(p.deco?40:34)):Math.min(p.y,R.b-8);
@@ -2124,6 +2134,7 @@ function genProps(){
       p.x+=dx;p.y+=dy;p.col.x0+=dx;p.col.x1+=dx;p.col.y0+=dy;p.col.y1+=dy;}
     // premiere salle : rien ne se pose sur les commandes peintes au sol
     if(rue&&cur&&cur.type==='start'&&floorL===0&&Math.abs(p.y-p.h/2-R.cy)<104&&Math.min(Math.abs(p.x-R.x-190),Math.abs(p.x-R.r+190))<150)continue;
+    if(plus&&props.some(q=>rectsHit({x0:q.col.x0-26,y0:q.col.y0-26,x1:q.col.x1+26,y1:q.col.y1+26},p.col)))continue;
     props.push(p);}
   /* Les murs dessines sur la tuile bloquent vraiment. Et comme la tuile
      porte deja ses meubles, on n'en rajoute pas par-dessus : les plans de
@@ -2170,9 +2181,11 @@ function setupRoom(n){
   const Lv=LEVELS[levelOf(n)];
   let art;
   if(cur&&cur.edRoom)art=cur.edRoom.art;
-  else if(Lv.arts){if(cur){if(cur.artI===undefined)cur.artI=pick(Lv.arts);art=cur.artI;}else art=Lv.arts[0];}
+  else if(Lv.arts){if(cur){if(cur.artI===undefined){cur.artI=pick(Lv.arts);
+    // boss, mini-boss et defis se jouent sur une avenue, et une bagarre sur deux aussi
+    if(AVEN[cur.artI]!==undefined&&(/boss|mini|challenge/.test(cur.type)||(cur.type==='fight'&&Math.random()<.5)))cur.artI=AVEN[cur.artI];}art=cur.artI;}else art=Lv.arts[0];}
   else art=Lv.art;
-  room=ROOMS[art];room.art=art;flip=false;
+  room=ROOMS[art];room.art=art;flip=false;SW=room.large||W;
   const BB=(cur&&cur.edRoom&&cur.edRoom.bounds)||room.R;
   R.x=BB.x;R.r=BB.r;R.y=BB.y;R.b=BB.b;R.w=R.r-R.x;R.h=R.b-R.y;R.cx=(R.x+R.r)/2;R.cy=(R.y+R.b)/2;
   const dd=d=>({x:d[0],y:d[1],w:d[2]-d[0],h:d[3]-d[1]});room.T=dd(room.dT);room.B=dd(room.dB);
@@ -2217,10 +2230,10 @@ function drawProp(p){
 const DOORR={t:{x:422,y:17,w:117,h:103},b:{x:422,y:560,w:117,h:62},l:{x:50,y:292,w:42,h:96},r:{x:868,y:292,w:42,h:96}};
 function buildRoomGfx(){
   if(cur&&cur.gfx){fc=cur.gfx.fc;dc=cur.gfx.dc;dctx=cur.gfx.dctx;dcm=cur.gfx.dcm||dcm;dcmctx=cur.gfx.dcmctx||dcmctx;curFG=cur.gfx.fg||null;curFGT=cur.gfx.fgT||null;curFGZ=cur.gfx.fgZ||null;return;}
-  fc=document.createElement('canvas');fc.width=BW;fc.height=BH;
+  fc=document.createElement('canvas');fc.width=SW/PX;fc.height=BH;
   const g=fc.getContext('2d');g.setTransform(1/PX,0,0,1/PX,0,0);g.imageSmoothingEnabled=false;
-  g.fillStyle='#0b0909';g.fillRect(0,0,W,H);
-  const GI=graded(room.art,LEVELS[levelOf(roomNum)].grade);g.drawImage(GI,0,0,960,640);
+  g.fillStyle='#0b0909';g.fillRect(0,0,SW,H);
+  const GI=graded(room.art,LEVELS[levelOf(roomNum)].grade);g.drawImage(GI,0,0,SW,640);
   const N=cur?cur.n:{t:1,b:1};
   if(room.st||room.user){
     // une rue sans suite est barree : obscurite puis barriere de chantier
@@ -2245,8 +2258,8 @@ function buildRoomGfx(){
   for(const sd of['l','r'])if(N[sd]){const d=DOORR[sd];g.fillStyle='#2a2420';g.fillRect(d.x,d.y-8,d.w,d.h+16);g.fillStyle='#0d0a0a';g.fillRect(d.x+(sd==='l'?0:8),d.y,d.w-8,d.h);
     g.fillStyle='#7a6e62';g.fillRect(d.x,d.y-8,d.w,4);g.fillRect(d.x,d.y+d.h+4,d.w,4);}
   }
-  dc=document.createElement('canvas');dc.width=BW;dc.height=BH;dctx=dc.getContext('2d');
-  dcm=document.createElement('canvas');dcm.width=BW;dcm.height=BH;dcmctx=dcm.getContext('2d');
+  dc=document.createElement('canvas');dc.width=SW/PX;dc.height=BH;dctx=dc.getContext('2d');
+  dcm=document.createElement('canvas');dcm.width=SW/PX;dcm.height=BH;dcmctx=dcm.getContext('2d');
   dctx.setTransform(1/PX,0,0,1/PX,0,0);dctx.imageSmoothingEnabled=false;
   dcmctx.setTransform(1/PX,0,0,1/PX,0,0);dcmctx.imageSmoothingEnabled=false;
   dctx.beginPath();dctx.rect(R.x-10,R.y-30,R.w+20,R.h+40);dctx.clip();
@@ -2264,7 +2277,7 @@ function buildRoomGfx(){
     const jx=Math.round(rnd(R.x+60,R.r-160)/2)*2,jy=Math.round((alea()<.5?rnd(R.y+130,R.y+170):rnd(R.b-200,R.b-160))/2)*2;if(cur)cur.journaux.push({x:jx+r[2]*PX/2,y:jy+r[3]*PX/2,lu:cur.jlus&&cur.jlus[i]});
     dctx.globalAlpha=.8;dctx.drawImage(HPI,r[0],r[1],r[2],r[3],jx,jy,r[2]*PX,r[3]*PX);dctx.globalAlpha=1;}
   for(let i=0,n=3+Math.floor(alea()*4);i<n;i++)stain(Math.floor(alea()*4),rnd(R.x+40,R.r-40),rnd(R.y+40,R.b-40),rnd(0,6.28),rnd(.4,.8),.55);
-  {const vg=g.createRadialGradient(R.cx,R.cy,170,R.cx,R.cy,560);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.45)');g.fillStyle=vg;g.fillRect(0,0,W,H);}
+  {const vg=g.createRadialGradient(R.cx,R.cy,170,R.cx,R.cy,560*SW/W);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.45)');g.fillStyle=vg;g.fillRect(0,0,SW,H);}
   GRAINEON=false;
   /* Le filtre passe ici : apres tout ce qui compose le fond, avant que les
      tranches de premier plan n'en soient decoupees, pour qu'elles portent
@@ -2273,7 +2286,7 @@ function buildRoomGfx(){
   if(!room.st&&alea()<.4){const ex=RM.hp.props.exit.r,sd=pick(Object.keys(cur?cur.n:{t:1}).filter(k=>k==='t')||['t']);if(sd)g.drawImage(HPI,ex[0],ex[1],ex[2],ex[3],R.cx+70,18,ex[2]*PX,ex[3]*PX);}
   // rectangles de premier plan definis dans l'editeur
   if(cur&&cur.edRoom&&(cur.edRoom.fgs||[]).length){
-    const c2=document.createElement('canvas');c2.width=BW;c2.height=BH;
+    const c2=document.createElement('canvas');c2.width=SW/PX;c2.height=BH;
     const g2=c2.getContext('2d');g2.imageSmoothingEnabled=false;
     for(const z of cur.edRoom.fgs)
       g2.drawImage(fc,z.x/PX,z.y/PX,z.w/PX,z.h/PX,z.x/PX,z.y/PX,z.w/PX,z.h/PX);
@@ -2286,18 +2299,18 @@ function buildRoomGfx(){
      disparait en franchissant la porte du haut. */
   let fgT=null;
   if(!room.st){const y1=Math.round((R.y+4)/PX);
-   if(y1>2){fgT=document.createElement('canvas');fgT.width=BW;fgT.height=y1;
+   if(y1>2){fgT=document.createElement('canvas');fgT.width=SW/PX;fgT.height=y1;
      const gt=fgT.getContext('2d');gt.imageSmoothingEnabled=false;
-     gt.drawImage(fc,0,0,BW,y1,0,0,BW,y1);
+     gt.drawImage(fc,0,0,SW/PX,y1,0,0,SW/PX,y1);
      const dx=Math.round((R.cx-DOOR-10)/PX),dw=Math.round((DOOR*2+20)/PX);
      gt.clearRect(dx,0,dw,y1);}}
   curFGT=fgT;
   let fg=null;
   if(room.st&&room.fgY){
     const y0=Math.round(room.fgY/PX);
-    fg=document.createElement('canvas');fg.width=BW;fg.height=BH;
+    fg=document.createElement('canvas');fg.width=SW/PX;fg.height=BH;
     const gf=fg.getContext('2d');gf.imageSmoothingEnabled=false;
-    gf.drawImage(fc,0,y0,BW,BH-y0,0,y0,BW,BH-y0);
+    gf.drawImage(fc,0,y0,SW/PX,BH-y0,0,y0,SW/PX,BH-y0);
   }
   curFG=fg;
   if(cur)cur.gfx={fc,dc,dctx,dcm,dcmctx,fg,fgT,fgZ:curFGZ};
@@ -2369,8 +2382,8 @@ function repousse(o,r,c){
 function pushOut(o,r,monstre){
   let hit=false;
   if(planOn()){const F=PLANF;
-    const x0=Math.max(0,(o.x-r)>>6),x1=Math.min(63,(o.x+r)>>6),y0=Math.max(0,(o.y-r)>>6),y1=Math.min(47,(o.y+r)>>6);
-    for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++)for(const m of F.cases[j*64+i]||VIDEA)if((!m.c||(monstre?m.salle:m.ver))&&repousse(o,r,m.col))hit=true;}
+    const x0=Math.max(0,(o.x-r)>>6),x1=Math.min(PNX-1,(o.x+r)>>6),y0=Math.max(0,(o.y-r)>>6),y1=Math.min(PNY-1,(o.y+r)>>6);
+    for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++)for(const m of F.cases[j*PNX+i]||VIDEA)if((!m.c||(monstre?m.salle:m.ver))&&repousse(o,r,m.col))hit=true;}
   for(const p of props)if(!p.deco&&repousse(o,r,p.col))hit=true;
   return hit;
 }
@@ -2659,7 +2672,7 @@ function enterRoom(r,side){
   else if(side==='t'){P.y=R.b-24;P.x=R.cx;}
   else if(side==='b'){P.y=R.y+24;P.x=R.cx;}
   else{P.x=R.cx;P.y=R.cy+60;}
-  P.kx=P.ky=0;fxs=[];buildRoomGfx();
+  camFX=null;P.kx=P.ky=0;fxs=[];buildRoomGfx();
   pills=[];pops=[];if(r.loot){item=r.loot.item;witem=r.loot.witem;pills=r.loot.pills||[];r.loot=null;}
   if(r.type==='treasure'&&!r.looted){r.looted=true;newItem(R.cx,R.cy);}
   if(r.type==='shop')etalage(r,150);
@@ -2668,12 +2681,14 @@ function enterRoom(r,side){
   fade=.3;
 }
 let camX=0,camY=0,camFX=null,camFY=null,cleared0=0;
-const MOFF=256,MW=2048,MH=1536;
-const WR=a=>({x0:(a[0]+MOFF)*2,y0:(a[1]+MOFF)*2,x1:(a[2]+MOFF)*2,y1:(a[3]+MOFF)*2});
+/* ECH : combien de pixels de jeu pour un pixel de la planche. A 2, les petites
+   pieces etouffaient ; a 2,5 chaque salle gagne 56 % de surface. Tout ce qui
+   vient d'un plan (murs, portes, places, camera, carte) passe par ce chiffre. */
+const WR=a=>({x0:(a[0]+MOFF)*ECH,y0:(a[1]+MOFF)*ECH,x1:(a[2]+MOFF)*ECH,y1:(a[3]+MOFF)*ECH});
 let WCV=null;
 function calquesCarte(){
-  dc=document.createElement('canvas');dc.width=MW;dc.height=MH;dctx=dc.getContext('2d');dctx.setTransform(1/PX,0,0,1/PX,0,0);dctx.imageSmoothingEnabled=false;
-  dcm=document.createElement('canvas');dcm.width=MW;dcm.height=MH;dcmctx=dcm.getContext('2d');dcmctx.setTransform(1/PX,0,0,1/PX,0,0);dcmctx.imageSmoothingEnabled=false;
+  dc=document.createElement('canvas');dc.width=MW*ECH/PX;dc.height=MH*ECH/PX;dctx=dc.getContext('2d');dctx.setTransform(1/PX,0,0,1/PX,0,0);dctx.imageSmoothingEnabled=false;
+  dcm=document.createElement('canvas');dcm.width=MW*ECH/PX;dcm.height=MH*ECH/PX;dcmctx=dcm.getContext('2d');dcmctx.setTransform(1/PX,0,0,1/PX,0,0);dcmctx.imageSmoothingEnabled=false;
   drips=[];zones=[];rains=[];witem=null;lasers=[];waves=[];muzz=[];shells=[];lobs=[];stuck=[];clouds=[];corpses=[];disparitions=[];souffles=[];agonies=[];impacts=[];enemies=[];tears=[];eproj=[];parts=[];spawnQ=[];item=null;trap=null;wares=[];orbs=[];mines=[];allies=[];fams=[];bombes=[];harpons=[];fxs=[];P.slow=0;P.kx=P.ky=0;pills=[];pops=[];
 }
 /* ---------- ETAGE SUR UN PLAN ---------- */
@@ -2849,7 +2864,7 @@ function motsCasiers(){
 const BRE_MAX=9;
 function poseBreche(F){const D=F.D.breche;if(!D)return;
   const c=WR([D[0],D[1],D[0],D[1]]);
-  F.breche={x:c.x0,y:c.y0,etat:0,cr:2.2,n:0,fin:0,pts:D[2].map(p=>[(p[0]+MOFF)*2,(p[1]+MOFF)*2]),
+  F.breche={x:c.x0,y:c.y0,etat:0,cr:2.2,n:0,fin:0,pts:D[2].map(p=>[(p[0]+MOFF)*ECH,(p[1]+MOFF)*ECH]),
     // le bord dechire, tire une fois pour toutes
     bord:Array.from({length:18},(_,i)=>[i*6.2832/18+rnd(-.08,.08),rnd(.72,1.12)])};
   F.trig=F.trig.filter(t=>Math.hypot(t.x-c.x0,t.y-c.y0)>420);
@@ -2929,9 +2944,9 @@ function startPlan(L,how){
   for(const d of portes){const q=rooms.find(r=>r.id===(d.a==='K'?d.b:d.a));d.r=d.salle?q:null;}
   const cases=[],murs=planMurs(sols,pleins,D.portes.map(seuilDe)).map(r=>({col:WR(r)}));
   for(const m of murs.concat(portes))for(let j=      // les portes sont rangees avec les murs
-    Math.max(0,m.col.y0>>6);j<=Math.min(47,m.col.y1>>6);j++)for(let i=Math.max(0,m.col.x0>>6);i<=Math.min(63,m.col.x1>>6);i++)(cases[j*64+i]=cases[j*64+i]||[]).push(m);
-  const dep=[(D.depart[0]+MOFF)*2,(D.depart[1]+MOFF)*2];
-  const trig=D.embuscades.map(([x,y])=>({x:(x+MOFF)*2,y:(y+MOFF)*2,done:false})).filter(t=>Math.hypot(t.x-dep[0],t.y-dep[1])>300)
+    Math.max(0,m.col.y0>>6);j<=Math.min(PNY-1,m.col.y1>>6);j++)for(let i=Math.max(0,m.col.x0>>6);i<=Math.min(PNX-1,m.col.x1>>6);i++)(cases[j*PNX+i]=cases[j*PNX+i]||[]).push(m);
+  const dep=[(D.depart[0]+MOFF)*ECH,(D.depart[1]+MOFF)*ECH];
+  const trig=D.embuscades.map(([x,y])=>({x:(x+MOFF)*ECH,y:(y+MOFF)*ECH,done:false})).filter(t=>Math.hypot(t.x-dep[0],t.y-dep[1])>300)
     .sort(()=>Math.random()-.5).slice(0,D.groupes);
   floor={L,mapMode:true,plan:nom,D,box,eau:(D.eau||[]).map(WR),list:rooms,K,walk:sols.map(WR),murs,cases,portes,couloirs:D.couloirs.map(WR),
     start:rooms.find(r=>r.type==='start'),trig,grille:D.grille,hall:how==='-boss',uses:{},dit:0};
@@ -2945,7 +2960,7 @@ function startPlan(L,how){
     if(/^(tapis|tableau)/.test(k)){g.drawImage(MEUP.img,q[0],q[1],w,h,MOFF+x0,MOFF+y0,w,h);continue;}
     const fin=/plante|monstera|hortensia|tournesols|lampadaire/.test(k)?.3:.06,haut=/^lit/.test(k)?.3:.62,a=WR([x0,y0,x0+w,y]);
     props.push({x:0,y:0,obst:1,art:a,pied:a.y1,img:MEUP.img,sr:q,salle:rooms.find(r=>r.zones.some(z=>rectsHit(z,a))),
-      col:{x0:a.x0+w*2*fin,x1:a.x1-w*2*fin,y0:a.y0+h*2*haut,y1:a.y1-2}});}
+      col:{x0:a.x0+w*ECH*fin,x1:a.x1-w*ECH*fin,y0:a.y0+h*ECH*haut,y1:a.y1-2}});}
   poseGene(floor);
   /* Pas de poche : un monstre glisse derriere une commode y serait a l'abri des
      tirs, et la salle ne se rouvrirait jamais. Un meuble adosse est donc plein
@@ -3014,8 +3029,8 @@ function placeLibre(loin,m=24){
    se renvoient un corps coince dans leur angle, et finissent par l'ejecter de
    l'autre cote du mur. Un pas qui finirait dedans est donc annule. */
 function dedans(x,y,m,monstre){const F=PLANF;
-  const x0=Math.max(0,(x-m)>>6),x1=Math.min(63,(x+m)>>6),y0=Math.max(0,(y-m)>>6),y1=Math.min(47,(y+m)>>6);
-  for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++)for(const w of F.cases[j*64+i]||VIDEA)if((!w.c||(monstre?w.salle:w.ver))&&inRect(x,y,w.col,m))return true;
+  const x0=Math.max(0,(x-m)>>6),x1=Math.min(PNX-1,(x+m)>>6),y0=Math.max(0,(y-m)>>6),y1=Math.min(PNY-1,(y+m)>>6);
+  for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++)for(const w of F.cases[j*PNX+i]||VIDEA)if((!w.c||(monstre?w.salle:w.ver))&&inRect(x,y,w.col,m))return true;
   for(const p of props)if(!p.deco&&inRect(x,y,p.col,m))return true;
   return false;}
 function bougePlan(dx,dy){
@@ -3026,7 +3041,7 @@ function bougePlan(dx,dy){
 }
 // la file d'une salle, composee au moment ou l'on entre : plus on a avance, plus c'est dur
 function filePlan(r){
-  const L=floorL,a=airS(r.w)*(floor.D.dens||1),n=clamp(Math.round(a/17500),4,11),t=Math.min(1,cleared0/7),q=[];
+  const L=floorL,a=airS(r.w)*(floor.D.dens||1),n=clamp(Math.round(a/22500),4,12),t=Math.min(1,cleared0/7),q=[];
   for(const w of vaguesDe(L,t,floor.uses)){const v=LEVELS[L].w[w];for(let i=0;i<v.length;i+=2)for(let j=0;j<v[i+1];j++)q.push(v[i]);}
   while(q.length>n)q.splice(Math.floor(Math.random()*q.length),1);
   while(q.length<n)q.push(pick(q));
@@ -3167,7 +3182,7 @@ function descendre(){
   if(t){SORTIE=t;SORTIET=4.2;banner=null;}
 }
 function startFloor(L,how){ambEtage(L);
-  camX=camY=0;camFX=camFY=null;PLANF=null;
+  camX=camY=0;camFX=camFY=null;PLANF=null;SW=W;
   /* Un etage monte dans l'editeur remplace le plan, comme avant. */
   const perso=T.useEdF&&ED.floor&&ED.floor.cells&&Object.keys(ED.floor.cells).length>1;
   if(LEVELS[L].plan&&!perso){startPlan(L,how);return;}
@@ -3200,7 +3215,7 @@ let PUIS0=0,EQ_B=1.08,EQ_A=.56,EQ_G=.80;
 /* LES SBIRES. Ce que la formule donne aux monstres ordinaires est multiplie
    ici, etage par etage (1A, 1B, 2A... 4B). Les boss et mini-boss n'y passent
    pas : ils ont deja leur duree a eux. */
-let SBIRE=[2.2,2.6,2.9,3.2,3.5,3.8,4.3,4.8];
+let SBIRE=[2.2,2.6,2.9,3.2,3.5,3.8,4,4.2];
 function puissance(){
   if(!stats)return 1;
   const p=prof();
@@ -3245,7 +3260,8 @@ function mk(type,x,y){
   if(type==='dealer'){e.r=18;e.hp=12;e.sp=95;e.fire=rnd(1,2);}
   if(type==='double'){e.r=16;e.hp=16;e.sp=105;e.st=0;e.dir=[0,1];e.boom=Math.random()<.3;e.adv=levelOf(roomNum)>=3||Math.random()<.2;if(e.adv)e.hp*=1.4;}
   if(e.hpMul)e.hp*=e.hpMul;
-  if(!grand&&!e.decoy&&!(e.gen&&e.gen.racine))e.hp*=SBIRE[levelOf(roomNum)]||1;
+  if(!grand&&!e.decoy&&!(e.gen&&e.gen.racine)){const S=SBIRE[levelOf(roomNum)]||1;
+    e.hp*=1+(S-1)*Math.min(1,45/e.hp);}          // un geant est deja long a abattre : il en prend moins
   e.hp*=hm;e.max=e.hp;return e;
 }
 function spawnWave(wi){
@@ -4846,13 +4862,13 @@ let DC=32,DL=128,DH=96,DSOL=null,DDIST=null,DFILE=null,DMAP=null,DNP=-1,DT0=-9;
 function dGrille(){
   const G=planOn()?PLANF:cur;
   if(DMAP===G&&DNP===props.length)return;
-  if(G===PLANF){DC=32;DL=128;DH=96;}else{DC=16;DL=64;DH=44;}
+  if(G===PLANF){DC=32;DL=PNX*2;DH=PNY*2;}else{DC=16;DL=Math.ceil(SW/16)+4;DH=44;}
   DMAP=G;DNP=props.length;DT0=-9;DSOL=new Uint8Array(DL*DH);DDIST=new Int16Array(DL*DH);DFILE=new Int32Array(DL*DH);
   // les portes comptent comme du sol ici ; celles d une salle sont otees a chaque etalement
   for(let j=0;j<DH;j++)for(let i=0;i<DL;i++){const x=i*DC+DC/2,y=j*DC+DC/2;let mur=false;
     if(G!==PLANF)mur=x<R.x+8||x>R.r-8||y<R.y+8||y>R.b-8;
-    else for(let b=Math.max(0,(y-16)>>6);b<=Math.min(47,(y+16)>>6)&&!mur;b++)for(let a=Math.max(0,(x-16)>>6);a<=Math.min(63,(x+16)>>6)&&!mur;a++)
-      for(const w of PLANF.cases[b*64+a]||VIDEA)if(!w.c&&inRect(x,y,w.col,16)){mur=true;break;}
+    else for(let b=Math.max(0,(y-16)>>6);b<=Math.min(PNY-1,(y+16)>>6)&&!mur;b++)for(let a=Math.max(0,(x-16)>>6);a<=Math.min(PNX-1,(x+16)>>6)&&!mur;a++)
+      for(const w of PLANF.cases[b*PNX+a]||VIDEA)if(!w.c&&inRect(x,y,w.col,16)){mur=true;break;}
     if(!mur)for(const p of props)if(!p.deco&&inRect(x,y,p.col,16)){mur=true;break;}
     DSOL[j*DL+i]=mur?0:1;}
 }
@@ -4866,7 +4882,7 @@ function dEtale(){
   const s=dCase(P.x,P.y);if(s<0)return;
   if(DMAP===PLANF)for(const d of PLANF.portes)if(d.salle){const c=d.c;for(let j=(c.y0/DC)|0;j<=(c.y1/DC)|0;j++)for(let i=(c.x0/DC)|0;i<=(c.x1/DC)|0;i++)DDIST[j*DL+i]=-2;}
   let a=0,b=0;DFILE[b++]=s;DDIST[s]=0;
-  while(a<b){const k=DFILE[a++],n=DDIST[k]+1;if(n>220)break;
+  while(a<b){const k=DFILE[a++],n=DDIST[k]+1;if(n>300)break;
     for(const q of[k-1,k+1,k-DL,k+DL])if(q>=0&&q<DSOL.length&&DSOL[q]&&DDIST[q]===-1){DDIST[q]=n;DFILE[b++]=q;}}
 }
 function dVue(x0,y0,x1,y1){
@@ -5320,6 +5336,34 @@ const CARTEI={};
      murs:CARTES[k].portes?CARTES[k].murs:CARTES[k].murs.flatMap(taille),
      R:{x:52,r:908,y:72,b:588},dT:[420,0,540,110],dB:[420,560,540,640]});
  }}
+/* ---------- LES AVENUES ----------
+   Une rue allongee, faite avec les morceaux de la rue courte : on coupe chaque
+   moitie dans une partie droite et on y glisse un troncon pris a l'autre
+   moitie. Rien a embarquer de plus, et les deux bouts restent intacts.
+   L troncon · g/d : [ou l'on coupe, ou commence le troncon] · y : la ligne
+   blanche, refaite d'un trait · t : [d'ou, y, l, h, vers x] pour effacer ce
+   qu'une coupe a tranche. */
+const AVEN={},AVL=108;
+[{g:[170,317],d:[298,77],y:157,tiret:[203,26],bord:36,t:[[440,168,14,32,504],[414,256,12,22,402]]},
+ {g:[89,294],d:[301,77],y:157,tiret:[208,23],bord:84,t:[]},
+ {g:[178,300],d:[382,80],y:159,tiret:[213,20],bord:78,t:[[394,166,40,40,247],[394,166,18,40,474],[394,166,36,40,597]]}].forEach((a,i)=>{
+  const S=ROOMS[RUE0+i],D2=AVL*PX,o=(r,k)=>({x:r.x+D2*k,y:r.y,w:r.w,h:r.h}),q=S.R;
+  // cle a part : les salles de l'editeur designent leur decor par son rang
+  AVEN[RUE0+i]='av'+i;
+  ROOMS['av'+i]=({im:S.im,st:1,avenue:a,large:W+2*D2,R:{x:q.x,r:q.r+2*D2,y:q.y,b:q.b},fgY:S.fgY,
+    dT:[S.dT[0]+D2,S.dT[1],S.dT[2]+D2,S.dT[3]],dB:[S.dB[0]+D2,S.dB[1],S.dB[2]+D2,S.dB[3]],
+    doorR:{t:o(S.doorR.t,1),b:o(S.doorR.b,1),l:o(S.doorR.l,0),r:o(S.doorR.r,2)}});});
+function monteAvenue(im,a){
+  const L=AVL,c=document.createElement('canvas');c.width=BW+2*L;c.height=BH;const g=c.getContext('2d');g.imageSmoothingEnabled=false;
+  const M=[[0,a.g[0]],[a.g[1],a.g[1]+L],[a.g[0],a.d[0]],[a.d[1],a.d[1]+L],[a.d[0],BW]];let x=0;
+  for(const[p,q]of M){                   // chaque morceau mord de 6 px sur le precedent, en fondu
+    for(let k=x?6:0;k>0;k--){g.globalAlpha=1-k/7;if(p-k>=0)g.drawImage(im,p-k,0,1,BH,x-k,0,1,BH);}
+    g.globalAlpha=1;g.drawImage(im,p,0,q-p,BH,x,0,q-p,BH);x+=q-p;}
+  for(const[sx,sy,w,h,dx]of a.t)g.drawImage(c,sx,sy,w,h,dx,sy,w,h);
+  const x0=a.bord,x1=c.width-a.bord,n=Math.round((x1-x0)/52),pas=(x1-x0)/n;
+  g.drawImage(c,x0-4,a.y-10,x1-x0+8,8,x0-4,a.y-1,x1-x0+8,8);
+  for(let i=0;i<n;i++)g.drawImage(im,a.tiret[0],a.y,a.tiret[1],6,Math.round(x0+pas*(i+.5)-a.tiret[1]/2),a.y,a.tiret[1],6);
+  return c;}
 // tous les etages de rue partagent les trois decors de rue
 for(const l of LEVELS)if(l.rue)l.arts=[RUE0,RUE0+1,RUE0+2];
 /* Les egouts tournaient sur de la geometrie d'hopital reteintee. Ils ont
@@ -5898,13 +5942,15 @@ function render(){
   if(sk>0)ctx.translate(Math.round(rnd(-sk,sk)/2)*2,Math.round(rnd(-sk,sk)/2)*2);
   if(state==='play')ctx.translate(Math.round(kick.x/2)*2,Math.round(kick.y/2)*2);
   const MM=floor&&floor.mapMode&&state!=='title';
-  if(MM){const tx=clamp(P.x-W/2+(P.fx||0)*60,0,MW*2-W),ty=clamp(P.y-H/2+(P.fy||0)*45,0,MH*2-H);camFX=(camFX===null?tx:camFX+(tx-camFX)*.14);camFY=(camFY===null?ty:camFY+(ty-camFY)*.14);
-    camX=Math.round(camFX/2)*2;camY=Math.round(camFY/2)*2;ctx.translate(-camX,-camY);ctx.drawImage(WCV,0,0,MW*2,MH*2);ctx.drawImage(dc,0,0,MW*2,MH*2);}
-  else{camX=camY=0;}
+  if(MM){const tx=clamp(P.x-W/2+(P.fx||0)*60,0,MW*ECH-W),ty=clamp(P.y-H/2+(P.fy||0)*45,0,MH*ECH-H);camFX=(camFX===null?tx:camFX+(tx-camFX)*.14);camFY=(camFY===null?ty:camFY+(ty-camFY)*.14);
+    camX=Math.round(camFX/2)*2;camY=Math.round(camFY/2)*2;ctx.translate(-camX,-camY);ctx.drawImage(WCV,0,0,MW*ECH,MH*ECH);ctx.drawImage(dc,0,0,MW*ECH,MH*ECH);}
+  else{camY=0;camFY=null;
+    if(SW>W&&state!=='title'){const tx=clamp(P.x-W/2+(P.fx||0)*60,0,SW-W);camFX=camFX===null?tx:camFX+(tx-camFX)*.14;camX=Math.round(camFX/2)*2;ctx.translate(-camX,0);}
+    else{camX=0;camFX=null;}}
   if(!MM){const gr=LEVELS[levelOf(roomNum||1)].grade;
-   if(gr==='rot'&&state==='play'){const b=Math.sin(time*1.6)*5;ctx.drawImage(fc,-b,-b*.7,W+2*b,H+1.4*b);}
-   else ctx.drawImage(fc,0,0,W,H);}
-  if(!MM)ctx.drawImage(dc,0,0,W,H);
+   if(gr==='rot'&&state==='play'){const b=Math.sin(time*1.6)*5;ctx.drawImage(fc,-b,-b*.7,SW+2*b,H+1.4*b);}
+   else ctx.drawImage(fc,0,0,SW,H);}
+  if(!MM)ctx.drawImage(dc,0,0,SW,H);
   /* En mode carte, les salles vides se confondaient avec le decor. Un
      contour jaune par salle, plus marque pour celle ou l'on se trouve et
      plus discret pour les salles deja nettoyees.                      */
@@ -6081,13 +6127,13 @@ function render(){
       if(y1<camY-10||y0>camY+H+10)continue;
       ctx.drawImage(WCV,(w.x0-24)/2,y0/2,(w.x1-w.x0+48)/2,(y1-y0)/2,w.x0-24,y0,w.x1-w.x0+48,y1-y0);}
   }else{
-    if(curFGT)ctx.drawImage(curFGT,0,0,W,curFGT.height*PX);
+    if(curFGT)ctx.drawImage(curFGT,0,0,SW,curFGT.height*PX);
   }
   // en mode carte ces calques sont ceux de la salle d'avant
-  if(curFG&&!MM)ctx.drawImage(curFG,0,0,W,H);
-  if(curFGZ&&!MM)ctx.drawImage(curFGZ,0,0,W,H);
+  if(curFG&&!MM)ctx.drawImage(curFG,0,0,SW,H);
+  if(curFGZ&&!MM)ctx.drawImage(curFGZ,0,0,SW,H);
   // le sang qui a gicle sur les murs passe apres eux
-  if(dcm)ctx.drawImage(dcm,MM?0:0,0,MM?MW*2:W,MM?MH*2:H);
+  if(dcm)ctx.drawImage(dcm,MM?0:0,0,MM?MW*ECH:SW,MM?MH*ECH:H);
   JOUEUR_FAIT=false;
   {const oc=playerCache();
    if(oc){
@@ -6650,7 +6696,7 @@ function drawStats(){
 }
 function drawHUD(){
   if(state==='play'&&P.hp<=1){const a=.18+Math.sin(time*7.4)*.1,g=ctx.createRadialGradient(W/2,H/2,H*.3,W/2,H/2,H*.8);g.addColorStop(0,'rgba(160,0,0,0)');g.addColorStop(1,'rgba(160,0,0,'+a+')');voile(g);}
-  if(state==='play'&&floor&&floor.mapMode)for(const e of enemies){if(floor.plan&&e.room!==cur)continue;const sx=e.x-camX,sy=e.y-camY-20;if(sx>0&&sx<W&&sy>0&&sy<H)continue;
+  if(state==='play'&&floor&&(floor.mapMode||SW>W))for(const e of enemies){if(floor.plan&&e.room!==cur)continue;const sx=e.x-camX,sy=e.y-camY-20;if(sx>0&&sx<W&&sy>0&&sy<H)continue;
     const cx=clamp(sx,24,W-24),cy=clamp(sy,24,H-24),a=Math.atan2(sy-cy,sx-cx);ctx.save();ctx.translate(cx,cy);ctx.rotate(a);ctx.fillStyle=e.boss?'#ff2a3a':'rgba(255,90,70,.85)';
     ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(-6,-8);ctx.lineTo(-6,8);ctx.closePath();ctx.fill();ctx.restore();}
   if(state==='play'){const lab=(x,y,n,d,col)=>{ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=TITRE('600 17');ctx.font=TITRE('600 17');const w=Math.max(ctx.measureText(n).width,(ctx.font=TAPE('15'),ctx.measureText(d).width))+16;
@@ -6694,8 +6740,8 @@ function drawHUD(){
   if(floor&&floor.mapMode&&state==='play'){const PL=!!floor.plan,mw=PL?1536:MW,mh=PL?1024:MH,of=PL?MOFF:0,sm=PL?.15:.11,sc=MGX>=110?Math.min(sm,(MGX-24)/mw):sm,ox=MGX>=110?W+(MGX-mw*sc)/2:W-20-mw*sc,oy=MGX>=110?104:64,pul=.62+Math.sin(time*4)*.2;basCarte=oy+mh*sc+7;
     ctx.fillStyle='rgba(10,6,14,.78)';ctx.fillRect(ox-7,oy-7,mw*sc+14,mh*sc+14);
     ctx.lineWidth=1;ctx.strokeStyle='rgba(255,220,110,.30)';ctx.strokeRect(ox-6.5,oy-6.5,mw*sc+13,mh*sc+13);
-    for(const w of floor.walk){ctx.fillStyle=floor.plan?'#40382f':'#231e1a';ctx.fillRect(ox+(w.x0/2-of)*sc,oy+(w.y0/2-of)*sc,(w.x1-w.x0)/2*sc,(w.y1-w.y0)/2*sc);}
-    for(const r of floor.list){if(r===floor.K&&PL)continue;const w=r.w,x=ox+(w.x0/2-of)*sc,y=oy+(w.y0/2-of)*sc,bw=(w.x1-w.x0)/2*sc,bh=(w.y1-w.y0)/2*sc;
+    for(const w of floor.walk){ctx.fillStyle=floor.plan?'#40382f':'#231e1a';ctx.fillRect(ox+(w.x0/ECH-of)*sc,oy+(w.y0/ECH-of)*sc,(w.x1-w.x0)/ECH*sc,(w.y1-w.y0)/ECH*sc);}
+    for(const r of floor.list){if(r===floor.K&&PL)continue;const w=r.w,x=ox+(w.x0/ECH-of)*sc,y=oy+(w.y0/ECH-of)*sc,bw=(w.x1-w.x0)/ECH*sc,bh=(w.y1-w.y0)/ECH*sc;
       // fond : clair pour la salle courante, rouge tant qu'elle n'est pas nettoyee
       ctx.fillStyle=r===cur?'rgba(244,234,216,.92)':r.seen?(r.cleared?'rgba(70,62,54,.95)':'rgba(168,86,74,.95)'):'rgba(28,24,20,.9)';
       ctx.fillRect(x,y,bw,bh);
@@ -6708,11 +6754,11 @@ function drawHUD(){
       const rv=floor.revele,ic=r.type==='boss'?'#ff2a3a':r.type==='treasure'?'#f2c94c':r.type==='mini'?'#ff8a2a':rv&&r.type==='shop'?'#ff8a9a':rv&&r.type==='challenge'?'#b44cff':rv&&r.type==='armory'?'#7fd8ff':rv&&r.type==='stash'?'#8ce055':null;
       if(ic&&(r.seen||rv||r.type==='boss')){ctx.fillStyle=ic;ctx.fillRect(x+bw/2-3,y+bh/2-3,6,6);
         ctx.strokeStyle='rgba(10,6,14,.8)';ctx.lineWidth=1;ctx.strokeRect(x+bw/2-3.5,y+bh/2-3.5,7,7);}}
-    if(floor.breche&&floor.breche.etat<2){const x=ox+(floor.breche.x/2-of)*sc,y=oy+(floor.breche.y/2-of)*sc,b=.55+.45*Math.sin(time*5);
+    if(floor.breche&&floor.breche.etat<2){const x=ox+(floor.breche.x/ECH-of)*sc,y=oy+(floor.breche.y/ECH-of)*sc,b=.55+.45*Math.sin(time*5);
       ctx.strokeStyle='rgba(10,6,14,.9)';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x-6,y+2);ctx.lineTo(x-2,y-3);ctx.lineTo(x+2,y+3);ctx.lineTo(x+6,y-2);ctx.stroke();ctx.strokeStyle='rgba(255,110,90,'+b.toFixed(2)+')';ctx.lineWidth=2;ctx.stroke();}
-    if(floor.gene&&floor.gene.etat<2){const x=ox+(floor.gene.x/2-of)*sc,y=oy+(floor.gene.y/2-of)*sc,b=.55+.45*Math.sin(time*5);   // l'eclair du generateur
+    if(floor.gene&&floor.gene.etat<2){const x=ox+(floor.gene.x/ECH-of)*sc,y=oy+(floor.gene.y/ECH-of)*sc,b=.55+.45*Math.sin(time*5);   // l'eclair du generateur
       for(const[c,q]of[['rgba(10,6,14,.9)',1],['rgba(127,216,255,'+b.toFixed(2)+')',0]]){ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x+2+q,y-6-q);ctx.lineTo(x-4-q,y+1+q);ctx.lineTo(x-.5,y+1+q);ctx.lineTo(x-2-q,y+6+q);ctx.lineTo(x+4+q,y-1-q);ctx.lineTo(x+.5,y-1-q);ctx.fill();}}
-    const px=ox+(P.x/2-of)*sc,py=oy+(P.y/2-of)*sc;
+    const px=ox+(P.x/ECH-of)*sc,py=oy+(P.y/ECH-of)*sc;
     ctx.fillStyle='rgba(10,6,14,.9)';ctx.fillRect(px-3,py-3,6,6);
     ctx.fillStyle='#ffffff';ctx.fillRect(px-2,py-2,4,4);}
   else if(floor&&state==='play'){
@@ -8771,7 +8817,7 @@ stats={maxHp:6};enemies=[];tears=[];eproj=[];parts=[];spawnQ=[];doorsOpen=false;
 window.__ld={ledge(x,y){return onLedge(x,y)},
 plan(){const F=floor;return F&&F.plan?{nom:F.plan,box:F.box,cur:cur&&cur.id,ouvert:doorsOpen,hall:F.hall,n:cleared0,murs:F.murs.map(m=>m.col),meubles:props.map(p=>p.col),
   salles:F.list.map(r=>({id:r.id,type:r.type,w:r.w,vue:r.seen,ok:r.cleared})),portes:F.portes.map(d=>({c:d.c,a:d.a,b:d.b,o:d.o,ver:d.ver}))}:null;},
-ici(){return[P.x,P.y];},charge(){return{larmes:tears.length,balles:eproj.length,parts:parts.length,bombes:bombes.length,mines:mines.length,vagues:waves.length,armes:P.arms,objets:owned.map(i=>ITEMS[i].n).join()};},monstres(){return enemies.map(e=>({x:e.x,y:e.y,r:e.r,t:e.type,boss:!!e.boss,K:!!(e.room&&e.room.type==='corridor'),mur:floor.plan&&!e.boss&&!(e.gen&&e.gen.fly)?!!murA(e.x,e.y,0):false}));},
+ici(){return[P.x,P.y];},large(){return SW;},cadre(){return{x:R.x,y:R.y,r:R.r,b:R.b,cx:R.cx,cy:R.cy,large:SW,portes:Object.keys(cur.n||{}),obs:props.filter(p=>!p.deco).map(p=>p.col)};},charge(){return{larmes:tears.length,balles:eproj.length,parts:parts.length,bombes:bombes.length,mines:mines.length,vagues:waves.length,armes:P.arms,objets:owned.map(i=>ITEMS[i].n).join()};},monstres(){return enemies.map(e=>({x:e.x,y:e.y,r:e.r,t:e.type,boss:!!e.boss,K:!!(e.room&&e.room.type==='corridor'),mur:floor.plan&&!e.boss&&!(e.gen&&e.gen.fly)?!!murA(e.x,e.y,0):false}));},
 detail(){return enemies.map(e=>({t:e.type,k:e.def&&e.def.img,x:Math.round(e.x),y:Math.round(e.y),z:Math.round(e.z||0),hp:Math.round(e.hp),max:Math.round(e.max),inv:e.inv,st:e.state,m:e.mode,al:e.al,ici:!e.room||e.room===cur}));},tue(){for(const e of enemies.slice())if(!e.inv||e.boss){e.hp=0;killEnemy(e);}return enemies.length;},etals(){return wares.map(w=>[w.x,w.y]);},
 artNom(){const A=ROOMS[(cur&&cur.artI!==undefined)?cur.artI:-1];return A&&A.name;},
 poser(x,y,vise){P.x=x;P.y=y;P.vx=P.vy=0;const B=enemies.find(e=>e.boss);mouse.down=!!vise;if(B){mouse.x=B.x-camX;mouse.y=(B.hcy||B.y)-18-camY;}},
