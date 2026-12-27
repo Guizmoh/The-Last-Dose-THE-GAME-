@@ -3049,7 +3049,7 @@ function startPlan(L,how){
     if(/^(tapis|tableau)/.test(k)){g.drawImage(MEUP.img,q[0],q[1],w,h,MOFF+x0,MOFF+y0,w,h);continue;}
     const fin=/plante|monstera|hortensia|tournesols|lampadaire/.test(k)?.3:.06,haut=/^lit/.test(k)?.3:.62,a=WR([x0,y0,x0+w,y]);
     props.push({x:0,y:0,obst:1,art:a,pied:a.y1,img:MEUP.img,sr:q,salle:rooms.find(r=>r.zones.some(z=>rectsHit(z,a))),
-      col:{x0:a.x0+w*ECH*fin,x1:a.x1-w*ECH*fin,y0:a.y0+h*ECH*haut,y1:a.y1-2}});}
+      m:k,col:{x0:a.x0+w*ECH*fin,x1:a.x1-w*ECH*fin,y0:a.y0+h*ECH*haut,y1:a.y1-2}});}
   poseGene(floor);
   /* Pas de poche : un monstre glisse derriere une commode y serait a l'abri des
      tirs, et la salle ne se rouvrirait jamais. Un meuble adosse est donc plein
@@ -3062,7 +3062,7 @@ function startPlan(L,how){
   calquesCarte();
   let r=floor.start;if(how==='-boss')r=rooms.find(q=>q.type==='boss');if(how==='-mini')r=rooms.find(q=>q.type==='mini')||r;
   if(location.hash.startsWith('#ennemi')){r.type='fight';r.cleared=false;r.waves=[0,1];r.queue=[];}
-  poseBreche(floor);poseCasiers(floor);poseSurv(floor);
+  poseBreche(floor);poseCasiers(floor);poseSurv(floor);poseTas(floor);
   cur=null;P.x=r===floor.start?dep[0]:(r.w.x0+r.w.x1)/2;P.y=r===floor.start?dep[1]:r.w.y1-60;
   enterArea(r);
   if(dedans(P.x,P.y+10,8))[P.x,P.y]=placeLibre(0);      // demarrage direct dans une salle : pas dans un mur
@@ -3188,7 +3188,8 @@ function dessinePortes(){
   }
 }
 // ce qu'on n'a pas encore visite reste dans la penombre
-function poseMeuble(p){const c=p.art,q=p.sr;
+function poseMeuble(p){let c=p.art;const q=p.sr;
+  if(p.choc>0){const v=3*Math.sin(time*90);c={x0:c.x0+v,x1:c.x1+v,y0:c.y0,y1:c.y1};}
   if(q)ctx.drawImage(p.img,q[0],q[1],q[2],q[3],c.x0,c.y0,c.x1-c.x0,c.y1-c.y0);else ctx.drawImage(p.img,c.x0,c.y0,c.x1-c.x0,c.y1-c.y0);}
 function dessineVoile(){
   // les meubles d'une piece pas encore visitee se devinent sous l'ombre
@@ -4366,10 +4367,23 @@ function updFams(dt){
    qu'on attend de lui : le baril saute (toi avec, si tu restes a cote), la
    bouche d'incendie crache un jet qui repousse et arrete les balles, la
    poubelle et le carton cedent, la voiture hurle. */
-const CASSE={barrel:2,hydrant:3,trashcan:3,garbagebag:2,cardboard:1,crate:4,boxsmall:2,cone:1};
-const ECLAT={trashcan:'#9aa0a8',garbagebag:'#3a3a44',cardboard:'#b98a52',crate:'#a8743c',boxsmall:'#b98a52',cone:'#ff7a2a'};
+const CASSE={barrel:2,hydrant:3,trashcan:3,garbagebag:2,cardboard:1,crate:4,boxsmall:2,cone:1,bin:3,planter:3,bench:5,vendor:5,
+  chair1:2,chair2:2,chair3:2,cart1:3,cart2:3,cart3:3,iv1:2,iv2:2,monitor:2,tank1:2,tank2:2,desk1:6,desk2:6,desk3:6,
+  chaise:2,chevet:3,gueridon:2,lampadaire:2,plante:2,monstera:2,tournesols:2,hortensia:2,jardiniere:3,
+  fauteuil_rouge:5,fauteuil_vert:5,meridienne:6,commode:6,coiffeuse:5,buffet_vitre:4,bibliotheque_lierre:6,bibliotheque_globe:5};
+/* Ce qui vole en eclats : des couleurs, et le bruit de la matiere.
+   b bois · v verre · t tissu · p plante · m metal · c carton */
+const MATIERE={b:[['#a8743c','#7a4f28','#c99355'],1100],v:[['#bfe6f2','#e8f8ff','#7aa8b8'],4200],t:[['#efe6d8','#c8b8a8','#a85a5a'],600],
+  p:[['#4f9a3c','#7cc455','#6b4526'],900],m:[['#9aa0a8','#6a7078','#d8dde2'],2600],c:[['#b98a52','#8f6638','#d8ad72'],1400]};
+const FAIT={trashcan:'m',garbagebag:'t',cardboard:'c',crate:'b',boxsmall:'c',cone:'c',bin:'m',planter:'p',bench:'b',vendor:'v',chair1:'m',chair2:'m',chair3:'m',cart1:'m',cart2:'m',cart3:'m',
+  iv1:'v',iv2:'v',monitor:'v',desk1:'b',desk2:'b',desk3:'b',chaise:'b',chevet:'b',gueridon:'b',lampadaire:'v',plante:'p',monstera:'p',tournesols:'p',hortensia:'p',jardiniere:'p',
+  fauteuil_rouge:'t',fauteuil_vert:'t',meridienne:'t',commode:'b',coiffeuse:'v',buffet_vitre:'v',bibliotheque_lierre:'t',bibliotheque_globe:'t'};
 const BARIL_R=100,BARIL_T=.55;
-const cleProp=p=>p&&p.k?rotK(p.k)[0]:'';
+const cleProp=p=>p&&(p.m||(p.k?rotK(p.k)[0]:''));
+/* Des morceaux restent au sol : on voit ou l'on s'est battu. */
+function debris(x,y,C,l,n){dctx.save();for(let i=0;i<n;i++){const a=rnd(0,6.28),r=Math.sqrt(Math.random()),w=2*Math.ceil(rnd(1,4.4));
+    dctx.globalAlpha=.9;const q=Math.round((x+Math.cos(a)*r*l)/2)*2,z=Math.round((y+Math.sin(a)*r*l*.5)/2)*2;dctx.fillStyle='rgba(10,6,10,.6)';dctx.fillRect(q,z+2,w+2,4);dctx.fillStyle=pick(C);dctx.fillRect(q,z,w,2*Math.ceil(rnd(.4,1.9)));}
+  dctx.restore();}
 const otePropr=p=>{const i=props.indexOf(p);if(i>=0)props.splice(i,1);};
 function toucheDecor(p,fort){
   const k=cleProp(p);if(!k||ED.on)return;
@@ -4377,19 +4391,40 @@ function toucheDecor(p,fort){
   if(/^(car_|van_|ambulance)/.test(k)){if(!(p.alarme>-4)){p.alarme=2.6;p.bip=0;}return;}
   if(!CASSE[k]||p.meche>0)return;
   p.coups=(p.coups||0)+(fort||1);if(p.coups<CASSE[k])return;
-  const x=p.x,y=p.y-p.h/2;
+  const A=p.art,px=A?(A.x0+A.x1)/2:p.x,py=A?A.y1:p.y,ph=A?A.y1-A.y0:p.h,pw=A?A.x1-A.x0:p.w,x=px,y=py-ph/2;
   if(k==='barrel'){p.meche=BARIL_T;SFX.charge();return;}
   otePropr(p);
+  // une bouteille d'azote : le nuage gele tout ce qui passe, balles comprises
+  if(k==='tank1'||k==='tank2'){debris(px,py,MATIERE.m[0],22,5);clearBullets(px,py-10,95);SFX.sortie();
+    for(let i=0;i<34;i++){const a=rnd(0,6.28),v=rnd(40,210);parts.push({x:px,y:py-14,vx:Math.cos(a)*v,vy:Math.sin(a)*v*.6-20,life:rnd(.5,1.1),max:1.1,col:pick(['#e8fbff','#bfeaff','#8ed4f0']),size:rnd(3,7)});}
+    for(const e of enemies)if(!e.boss&&!e.inv&&Math.hypot(e.x-px,(e.y-py)*1.3)<105)applyState(e,'chill',3.2);return;}
   if(k==='hydrant'){if(cur)(cur.jets=cur.jets||[]).push({x:p.x,y:p.y,t:0,d:10});
     burst(x,y,16,'#d8404a',220,.5,3);SFX.sortie();return;}
-  burst(x,y,k==='cone'?6:14,ECLAT[k],190,.55,3);SFX.pop();noise(.09,.07,1400);
-  if(k!=='cone'&&Math.random()<.10)dropPill(p.x,p.y-4);}
+  const M=MATIERE[FAIT[k]||'b'],n=k==='cone'?6:clamp(Math.round(pw*ph/260),10,34);
+  for(let i=0;i<n;i++)parts.push({x:x+rnd(-.4,.4)*pw,y:y+rnd(-.35,.35)*ph,vx:rnd(-210,210),vy:rnd(-240,60),life:rnd(.3,.75),max:.75,col:pick(M[0]),size:rnd(2,5)});
+  // une bibliotheque lache ses pages
+  if(/^biblio/.test(k))for(let i=0;i<22;i++)parts.push({x:x+rnd(-.4,.4)*pw,y:y+rnd(-.4,.2)*ph,vx:rnd(-120,120),vy:rnd(-150,-30),life:rnd(.9,1.8),max:1.8,col:pick(['#f4ead2','#e0d2b0','#fffaf0']),size:rnd(4,7)});
+  debris(px,py-4,M[0],Math.max(16,pw*.55),n>>1);shake=Math.max(shake,k==='cone'?0:2.5);
+  SFX.pop();noise(.11,.08,M[1]);
+  if(k!=='cone'&&Math.random()<(CASSE[k]>3?.10:.05))dropPill(px,py-4);}
+/* ---------- LE DECOR QUI CEDE, SUR LES PLANS ----------
+   Les egouts et l'hopital ont leur mobilier peint dans l'image : rien ne
+   bougeait. On y pose des objets a part, en petits tas, toujours loin des
+   murs et des portes pour ne jamais fermer un passage. */
+const TAS={ego:[['crate','boxsmall'],['barrel','crate'],['barrel'],['crate','crate','boxsmall'],['garbagebag','cardboard']],
+  hop:[['cart1','iv1'],['tank1','tank2'],['cart2','monitor'],['iv2','chair1'],['tank2','cart3'],['chair2','chair3']]};
+TAS.egb=TAS.ego;
+function poseTas(F){const T0=TAS[F.plan];if(!T0)return;
+  for(const r of F.list){if(!/fight|armory|challenge/.test(r.type))continue;const Z=r.zones[0],a=(Z.x1-Z.x0)*(Z.y1-Z.y0);
+    for(let n=clamp(Math.round(a/95000),1,4),k=0;n>0&&k<70;k++){const x=rnd(Z.x0+70,Z.x1-70),y=rnd(Z.y0+80,Z.y1-50);
+      if(inProps(x,y-8,64)||F.portes.some(d=>dansR(d.c,x,y,130))||Math.hypot(x-(Z.x0+Z.x1)/2,y-(Z.y0+Z.y1)/2)<70||F.eau.some(w=>dansR(w,x,y,50)))continue;
+      pick(T0).forEach((q,i,L)=>{const p=makeProp(q,Math.round((x+(i-(L.length-1)/2)*34)/2)*2,Math.round((y+(i%2?10:0))/2)*2);p.salle=r;props.push(p);});n--;}}}
 function updDecor(dt){
   for(const p of props.slice()){
     if(p.choc>0)p.choc-=dt;
     if(p.alarme>-4){p.alarme-=dt;if(p.alarme>0&&(p.bip-=dt)<=0){p.bip=.34;p.haut=!p.haut;tone(p.haut?880:660,.13,'square',.016);}}
     if(p.meche>0&&(p.meche-=dt)<=0){otePropr(p);
-      explose(p.x,p.y-10,30*Math.pow(EQ_B,roomNum-1)*Math.pow(puissance(),EQ_A),BARIL_R,'tir');
+      explose(p.x,p.y-10,30*(1+((SBIRE[levelOf(roomNum)]||1)-1)*.6)*Math.pow(EQ_B,roomNum-1)*Math.pow(puissance(),EQ_A),BARIL_R,'tir');
       if(ARMA.r.b4)souffles.push({x:p.x,y:p.y-6,t:0,sc:1.15});burst(p.x,p.y-16,18,'#c83a2a',300,.6,4);}}
   if(cur&&cur.jets)for(let i=cur.jets.length-1;i>=0;i--){const j=cur.jets[i];j.t+=dt;if(j.t>j.d){cur.jets.splice(i,1);continue;}
     if(Math.random()<dt*70)parts.push({x:j.x+rnd(-5,5),y:j.y-14,vx:rnd(-90,90),vy:rnd(-330,-200),life:.5,max:.5,col:Math.random()<.4?'#e8fbff':'#6cc4e8',size:rnd(2,4)});
@@ -4439,7 +4474,8 @@ function lireJournal(dt){
     j.lu=1;(cur.jlus=cur.jlus||{})[i]=1;const r=GAZETTE.filter(q=>!GAZLU.includes(q[0]));if(!r.length)return;
     const q=pick(r);GAZLU.push(q[0]);note('« '+q[0]+' »',q[1],8);noise(.12,.05,3200);noise(.08,.04,1800);}}
 function explose(x,y,dmg,rad,src){
-  for(const p of props.slice())if(!p.obst&&p.k&&Math.hypot(p.x-x,p.y-10-y)<rad+12)toucheDecor(p,9);
+  for(const p of props.slice()){if(p.m){if(Math.hypot(clamp(x,p.col.x0,p.col.x1)-x,clamp(y,p.col.y0,p.col.y1)-y)<rad)toucheDecor(p,9);}
+    else if(!p.obst&&p.k&&Math.hypot(p.x-x,p.y-10-y)<rad+12)toucheDecor(p,9);}
   waves.push({x,y,t:0,boom:1});shake=Math.max(shake,8);SFX.hit();
   stain(1,x,y,rnd(0,6.28),.8,.7);
   burst(x,y,20,'#ffd23a',260,.5,4);burst(x,y,12,'#ff7a1a',180,.6,3);
@@ -6196,7 +6232,7 @@ function render(){
     list.push({y:c.y1,f:()=>ctx.drawImage(WCV,c.x0/ECH,c.y0/ECH,w/ECH,h/ECH,c.x0,c.y0,w,h)});}
   if(cur&&cur.jets)for(const j of cur.jets)list.push({y:j.y,f:()=>dessineJet(j)});
   for(const e of enemies)list.push({y:e.y+e.r+(e.type==='fly'?40:0),f:()=>cerneEnnemi(e)});
-  for(const p of props)if(!p.obst)list.push({y:p.y,f:()=>drawProp(p)});
+  for(const p of props)if(!p.obst&&!(p.salle&&!p.salle.seen))list.push({y:p.y,f:()=>drawProp(p)});
   {const dp=P.rollT>0?drawPlayerRoll:drawPlayer,ft=trTeinte();
    list.push({y:P.y+P.r,f:ft?()=>{ctx.save();ctx.filter=ft;dp();ctx.restore();}:dp});}
   if(floor&&floor.surv&&state==='play'&&!(floor.surv.etat===2&&floor.surv.fin>2.6))list.push({y:floor.surv.etat===3?floor.surv.y-20:floor.surv.y+P.r-1,f:dessineSurv});
@@ -8917,7 +8953,8 @@ stats={maxHp:6};enemies=[];tears=[];eproj=[];parts=[];spawnQ=[];doorsOpen=false;
 window.__ld={ledge(x,y){return onLedge(x,y)},
 plan(){const F=floor;return F&&F.plan?{nom:F.plan,box:F.box,cur:cur&&cur.id,ouvert:doorsOpen,hall:F.hall,n:cleared0,murs:F.murs.map(m=>m.col),meubles:props.map(p=>p.col),
   salles:F.list.map(r=>({id:r.id,type:r.type,w:r.w,vue:r.seen,ok:r.cleared})),portes:F.portes.map(d=>({c:d.c,a:d.a,b:d.b,o:d.o,ver:d.ver}))}:null;},
-ici(){return[P.x,P.y];},large(){return SW;},pvDe(k){return mk(k,0,0).hp;},surv(){const S=floor&&floor.surv;return S&&{x:S.x,y:S.y,sx:S.sx,sy:S.sy,etat:S.etat,pv:S.pv,emb:S.emb,tr:S.tr.length,item:!!item};},cadre(){return{x:R.x,y:R.y,r:R.r,b:R.b,cx:R.cx,cy:R.cy,large:SW,portes:Object.keys(cur.n||{}),obs:props.filter(p=>!p.deco).map(p=>p.col)};},charge(){return{larmes:tears.length,balles:eproj.length,parts:parts.length,bombes:bombes.length,mines:mines.length,vagues:waves.length,armes:P.arms,objets:owned.map(i=>ITEMS[i].n).join()};},monstres(){return enemies.map(e=>({x:e.x,y:e.y,r:e.r,t:e.type,boss:!!e.boss,K:!!(e.room&&e.room.type==='corridor'),mur:floor.plan&&!e.boss&&!(e.gen&&e.gen.fly)?!!murA(e.x,e.y,0):false}));},
+ici(){return[P.x,P.y];},large(){return SW;},pvDe(k){return mk(k,0,0).hp;},surv(){const S=floor&&floor.surv;return S&&{x:S.x,y:S.y,sx:S.sx,sy:S.sy,etat:S.etat,pv:S.pv,emb:S.emb,tr:S.tr.length,item:!!item};},casse(){return props.filter(p=>CASSE[cleProp(p)]).map(p=>({k:cleProp(p),x:Math.round(p.art?(p.art.x0+p.art.x1)/2:p.x),y:Math.round(p.art?p.art.y1:p.y),salle:p.salle&&floor.list.indexOf(p.salle)}));},
+ cadre(){return{x:R.x,y:R.y,r:R.r,b:R.b,cx:R.cx,cy:R.cy,large:SW,portes:Object.keys(cur.n||{}),obs:props.filter(p=>!p.deco).map(p=>p.col)};},charge(){return{larmes:tears.length,balles:eproj.length,parts:parts.length,bombes:bombes.length,mines:mines.length,vagues:waves.length,armes:P.arms,objets:owned.map(i=>ITEMS[i].n).join()};},monstres(){return enemies.map(e=>({x:e.x,y:e.y,r:e.r,t:e.type,boss:!!e.boss,K:!!(e.room&&e.room.type==='corridor'),mur:floor.plan&&!e.boss&&!(e.gen&&e.gen.fly)?!!murA(e.x,e.y,0):false}));},
 detail(){return enemies.map(e=>({t:e.type,k:e.def&&e.def.img,x:Math.round(e.x),y:Math.round(e.y),z:Math.round(e.z||0),hp:Math.round(e.hp),max:Math.round(e.max),inv:e.inv,st:e.state,m:e.mode,al:e.al,ici:!e.room||e.room===cur}));},tue(){for(const e of enemies.slice())if(!e.inv||e.boss){e.hp=0;killEnemy(e);}return enemies.length;},etals(){return wares.map(w=>[w.x,w.y]);},
 artNom(){const A=ROOMS[(cur&&cur.artI!==undefined)?cur.artI:-1];return A&&A.name;},
 poser(x,y,vise){P.x=x;P.y=y;P.vx=P.vy=0;const B=enemies.find(e=>e.boss);mouse.down=!!vise;if(B){mouse.x=B.x-camX;mouse.y=(B.hcy||B.y)-18-camY;}},
@@ -8958,7 +8995,7 @@ dote(o,w){/* on equipe le pilote comme une vraie partie l'aurait fait */
 
 turbo(v){TURBO=v|0;return TURBO;},descendre(){descendre();},casiers(){return floor&&floor.casiers&&floor.casiers.map(c=>({x:c.x,y:c.y,bon:c.bon,o:c.ouvert}));},breche(){const B=floor&&floor.breche;return B&&{x:B.x,y:B.y,pts:B.pts,etat:B.etat,n:B.n,rac:enemies.filter(e=>e.gen&&e.gen.racine).map(e=>Math.round(e.hp)),trig:floor.trig.filter(t=>!t.done).length,item:!!item};},armesListe(){return['larmes',...WKEYS];},accule(k,x,y,L){/* une arme, un angle, des monstres colles : la touche-t-on ? */
   enemies.length=0;spawnQ.length=0;tears.length=0;eproj.length=0;P.arms=k==='larmes'?{}:{[k]:1};P.weapon=k;profRaz();P.x=x;P.y=y;P.hp=stats.maxHp=999;P.inv=0;
-  for(const[t,a,b]of L){const e=mk(t,a,b);e.room=cur;e.home=chez();e.hp=e.max=5000;enemies.push(e);}return P.weapon;},vies(){return enemies.map(e=>Math.round(e.max-e.hp));},arme(){return P.weapon;},decor(k){return props.filter(p=>p.k&&(!k||rotK(p.k)[0]===k)).map(p=>({k:rotK(p.k)[0],x:p.x,y:p.y,h:p.h}));},frappe(k,n){const p=props.find(p=>p.k&&rotK(p.k)[0]===k);if(p)toucheDecor(p,n);return p?[p.x,p.y]:null;},jets(){return cur&&cur.jets?cur.jets.length:0;},journaux(){return cur&&cur.journaux;},plante(){return props.filter(p=>p.k==='plant').length;},gene(v){const G=floor&&floor.gene;if(!G)return null;if(v!==undefined)G.t=v;return{x:G.x,y:G.y,t:+G.t.toFixed(2),etat:G.etat,v:G.v,grille:floor.grille,hall:floor.hall,item:!!item,n:enemies.length+spawnQ.length};},mourir(){P.inv=0;P.rollT=0;stats.bouclier=0;P.hp=1;for(let i=0;i<4&&state==='play';i++){P.inv=0;hurt(99,P.x,P.y);}},
+  for(const[t,a,b]of L){const e=mk(t,a,b);e.room=cur;e.home=chez();e.hp=e.max=5000;enemies.push(e);}return P.weapon;},vies(){return enemies.map(e=>Math.round(e.max-e.hp));},arme(){return P.weapon;},decor(k){return props.filter(p=>p.k&&(!k||rotK(p.k)[0]===k)).map(p=>({k:rotK(p.k)[0],x:p.x,y:p.y,h:p.h}));},frappe(k,n){const p=props.find(p=>cleProp(p)===k);if(p)toucheDecor(p,n);return p?[p.art?(p.art.x0+p.art.x1)/2:p.x,p.art?p.art.y1:p.y]:null;},jets(){return cur&&cur.jets?cur.jets.length:0;},journaux(){return cur&&cur.journaux;},plante(){return props.filter(p=>p.k==='plant').length;},gene(v){const G=floor&&floor.gene;if(!G)return null;if(v!==undefined)G.t=v;return{x:G.x,y:G.y,t:+G.t.toFixed(2),etat:G.etat,v:G.v,grille:floor.grille,hall:floor.hall,item:!!item,n:enemies.length+spawnQ.length};},mourir(){P.inv=0;P.rollT=0;stats.bouclier=0;P.hp=1;for(let i=0;i<4&&state==='play';i++){P.inv=0;hurt(99,P.x,P.y);}},
 journal(){
   /* Releve de partie : a chaque salle nettoyee, ou on en est et dans quel
      etat. C'est ce qu'on lit pour dire si une partie est jouable. */

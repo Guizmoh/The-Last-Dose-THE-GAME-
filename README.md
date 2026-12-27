@@ -898,6 +898,18 @@ Réglages : `PLANS.mai.survie`, `perron`, `SURV_PV`, `SURV_PAS`.
 par étage (×1,7 pour un géant). Sans lui, un joueur malchanceux aux objets passait
 10 à 13 s sur chaque ennemi des étages 3A et 3B.
 
+## Le décor se casse partout
+
+- **Maison** : chaises, chevets, plantes, fauteuils, commodes, vitrines et
+  bibliothèques (les pages volent). Lits et armoires tiennent bon.
+- **Égouts et hôpital** : leur mobilier est peint dans l'image. On y pose donc de
+  petits tas à part (`TAS`) : caisses, barils, chariots, perfusions, moniteurs.
+  Toujours loin des murs et des portes, pour ne jamais fermer un passage.
+- **Bouteilles d'azote** (hôpital, 4A, 4B) : le nuage gèle les monstres proches et
+  efface les balles. Sans danger pour toi, au contraire du baril.
+- Chaque matière a ses éclats et son bruit (`MATIERE`, `FAIT`), et des débris
+  restent au sol. `CASSE` donne le nombre de coups ; 5 à 10 % de chance de pilule.
+
 ## Reprendre une partie
 
 À chaque descente, la partie est gardée dans le navigateur : objets, armes,
