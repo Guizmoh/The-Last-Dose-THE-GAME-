@@ -910,6 +910,23 @@ par étage (×1,7 pour un géant). Sans lui, un joueur malchanceux aux objets pa
 - Chaque matière a ses éclats et son bruit (`MATIERE`, `FAIT`), et des débris
   restent au sol. `CASSE` donne le nombre de coups ; 5 à 10 % de chance de pilule.
 
+## Mission annexe : la planque (1B)
+
+Une des bagarres de l'étage devient une avenue éteinte, balayée par deux
+projecteurs. Un policier et un dealer y font affaire. Point bleu sur la carte.
+
+- **Écouter** : rester dans le cercle bleu, hors de la lumière, le temps de cinq
+  phrases (un peu plus de six secondes en tout, même en plusieurs fois).
+  L'enregistrement retire un quart de sa vie au boss de l'étage (`PREUVE`).
+- **Se faire repérer** : la lumière, les tirs et la trop grande proximité
+  remplissent une jauge au-dessus de la tête. Pleine, les portes se ferment et
+  c'est une bagarre (cinq ennemis).
+- La mallette (un objet et une pilule) reste sur place dans les deux cas.
+- Facultatif : les portes sont ouvertes, on peut traverser et partir.
+
+Code : `entrePlanque`, `majPlanque`, `faisceau`, `alertePlanque`. L'étage la
+reçoit par `planque:1` dans `LEVELS`.
+
 ## Reprendre une partie
 
 À chaque descente, la partie est gardée dans le navigateur : objets, armes,

@@ -1779,7 +1779,7 @@ const LEVELS=[
      dealers, le policier arrive ensuite, les deux ensemble a la fin. */
   w:[['came',3],['came',2,'double',1],['policier2',1,'came',2],
      ['policier2',1,'double',2],['policier2',2,'came',2],['policier2',2,'came',2,'double',1]]},
- {code:'1B',name:'La Rue, la nuit',sub:'Les gyrophares · Ils ont lâché les chiens',arts:[],grade:'',rue:1,
+ {code:'1B',planque:1,name:'La Rue, la nuit',sub:'Les gyrophares · Ils ont lâché les chiens',arts:[],grade:'',rue:1,
   boss:'cmd',
   sortie:'Tu soulèves la plaque et tu plonges dans la bouche d’égout.',
   w:[['policier2',2,'came',2],['flic',2,'chienlab',2],
@@ -2184,7 +2184,7 @@ function setupRoom(n){
   if(cur&&cur.edRoom)art=cur.edRoom.art;
   else if(Lv.arts){if(cur){if(cur.artI===undefined){cur.artI=pick(Lv.arts);
     // boss, mini-boss et defis se jouent sur une avenue, et une bagarre sur deux aussi
-    if(AVEN[cur.artI]!==undefined&&(/boss|mini|challenge/.test(cur.type)||(cur.type==='fight'&&Math.random()<.5)))cur.artI=AVEN[cur.artI];}art=cur.artI;}else art=Lv.arts[0];}
+    if(AVEN[cur.artI]!==undefined&&(/boss|mini|challenge|planque/.test(cur.type)||(cur.type==='fight'&&Math.random()<.5)))cur.artI=AVEN[cur.artI];}art=cur.artI;}else art=Lv.arts[0];}
   else art=Lv.art;
   room=ROOMS[art];room.art=art;flip=false;SW=room.large||W;
   const BB=(cur&&cur.edRoom&&cur.edRoom.bounds)||room.R;
@@ -2547,6 +2547,8 @@ function genFloor(L){
     if(dead[3]&&L>=1){dead[3].type='challenge';}
     const maxd=dead[0].dist;
     if(LEVELS[L].mini){const c=list.filter(r=>r.type==='fight'&&r.dist>=2);if(c.length)pick(c).type='mini';}
+    // 1B : une des bagarres devient la planque
+    if(LEVELS[L].planque){const c=list.filter(r=>r.type==='fight');if(c.length>2){const r=pick(c);r.type='planque';r.cleared=true;}}
     const uses={};
     for(const r of list){r.theme=LEVELS[L].rue?'rue':r.type==='start'||r.type==='treasure'?'vide':pick(themesDe(L));
       r.phase=r.type==='boss'?4:r.type==='mini'?3:(r.dist>maxd/2?2:1);
@@ -2677,6 +2679,7 @@ function enterRoom(r,side){
   pills=[];pops=[];if(r.loot){item=r.loot.item;witem=r.loot.witem;pills=r.loot.pills||[];r.loot=null;}
   if(r.type==='treasure'&&!r.looted){r.looted=true;newItem(R.cx,R.cy);}
   if(r.type==='shop')etalage(r,150);
+  if(r.type==='planque')entrePlanque(r,side);
   if(r.type==='challenge'&&!r.cleared)banner={n:'Salle de défi',d:'Trois vagues. Pas de sortie avant.',t:3};
   if(r.type==='boss'&&r.cleared&&floorL<LEVELS.length-1)trap={x:R.cx,y:R.cy+40};
   fade=.3;
@@ -2857,6 +2860,89 @@ function motsCasiers(){
   for(const c of L){
     if(c.ouvert){if(c.dit>0)bulle(c.bon?(c.dit>3?'« Chut ! Moi, je reste là. »':'« Tiens. Et ferme la porte. »'):'Occupé.',c.x,c.y-110,TAPE('15'),'#fff2dc',c.bon?'#8ce055':'#ff5a5a');continue;}
     if(c.mot>0&&!c.muet)bulle(c.bon?'toc toc toc':'grrr…',c.x,c.y-114,TITRE('600 15'),c.bon?'#ffe9a8':'#ff9a90',c.bon?'#ffc94a':'#a83a44');}
+  ctx.restore();}
+/* ---------- MISSION : LA PLANQUE ----------
+   Facultative, en 1B. Sur une avenue eteinte, un policier et un dealer font
+   affaire sous les projecteurs. On s'approche dans le noir et on ecoute : quatre
+   phrases, et l'enregistrement coute un quart de sa vie au commandant. Si on te
+   voit ou si tu tires, les portes se ferment et c'est une bagarre ; la mallette
+   reste dans les deux cas. On peut aussi traverser et partir. */
+const PREUVE=.75,PLQ_R=185,PLQ_MOTS=[[0,'« La moitié pour nous. Comme d’habitude. »'],[1,'« Ça monte d’en dessous. J’en ai plus que je n’en vends. »'],
+  [0,'« Et ceux qui en prennent ? »'],[1,'« Ils reviennent. Mais pas pareils. »'],[0,'« Le commandant aura sa part ce soir. »']],PLQ_T=1.25;
+function entrePlanque(r,side){
+  let S=r.pl;
+  if(!S){const dir=side==='l'?-1:side==='r'?1:pick([-1,1]);        // la scene est au bout oppose a ton entree
+    S=r.pl={dir,x:dir>0?R.r-300:R.x+300,y:R.y+66,etat:0,ec:0,al:0,t:rnd(0,20),fin:0,pas:0,dit:0,shots:0,v:0};
+    const Z={x0:S.x-165,y0:S.y-90,x1:S.x+165,y1:S.y+120};
+    props=props.filter(p=>p.obst||p.deco||!rectsHit(p.col,Z));
+    const v=makeProp('car_police|h',S.x+dir*178,R.y+122);if(v.col.x1<R.r-14&&v.col.x0>R.x+14){props=props.filter(p=>p.obst||p.deco||!rectsHit(p.col,v.col,22));props.push(v);}
+    r.props=props;}
+  S.al=0;S.shots=SHOTS;S.v=0;
+  for(let k=0;k<60&&[0,1].some(i=>{const[x,y]=faisceau(S,i);return Math.hypot(x-P.x,y-P.y)<330;});k++)S.t+=.7;
+  if(!S.etat)banner={n:'On parle, là-bas',d:'Reste hors de la lumière et approche-toi. Ne tire pas.',t:3.6};}
+function faisceau(S,i){const a=S.t*.40;
+  // le second tourne autour de la scene : il faut lui ceder la place puis revenir
+  if(i)return[S.x-S.dir*50+225*Math.sin(S.t*.66+1),S.y+88+72*Math.sin(S.t*.95+2)];
+  return[R.cx+(R.w/2-120)*Math.sin(a),R.cy+(R.h/2-58)*Math.sin(S.t*.93)];}
+function alertePlanque(S){
+  S.etat=3;S.fin=0;cur.cleared=false;cur.waves=[];wave=0;waveDelay=1;doorsOpen=false;SFX.door();SFX.charge();shake=Math.max(shake,8);
+  for(const[k,o]of[['policier2',-34],['came',34]]){const e=mk(k,S.x+o,S.y);e.sq=1;enemies.push(e);}
+  ['chienlab','chienlab','flic'].forEach((k,i)=>{const[x,y]=placeLibre(230);spawnQ.push({type:k,x,y,t:.7+i*.25,t0:.7+i*.25});});
+  banner={n:'Repéré !',d:'Plus rien à écouter. La mallette, elle, reste là.',t:3};}
+function cadeauPlanque(S){if(S.don)return;S.don=1;const y=S.y+34;if(item)dropPill(S.x,y);else newItem(S.x,y);dropPill(S.x-S.dir*60,y+22);}
+function majPlanque(dt){
+  const S=cur&&cur.pl;if(!S||state!=='play')return;
+  S.t+=dt;S.v+=dt;
+  if(S.etat===3){if(doorsOpen){S.etat=4;cadeauPlanque(S);}else for(let i=0;i<2;i++)if((S.son=(S.son||0)-dt)<=0){S.son=.42;S.haut=!S.haut;if(S.fin<4)tone(S.haut?760:570,.2,'square',.014);}S.fin+=dt;return;}
+  if(S.etat===2){S.fin+=dt;if(S.fin>1.3&&S.fin<4){S.pas+=dt*105;}if(S.fin>1.9)cadeauPlanque(S);return;}
+  if(S.etat)return;
+  if((S.rot=(S.rot||0)-dt)<=0){S.rot=.13;noise(.05,.010,180);}          // un helicoptere, quelque part
+  const d=Math.hypot(P.x-S.x,P.y-S.y);let vu=false;
+  for(let i=0;i<2;i++){const[x,y]=faisceau(S,i);if(Math.hypot((P.x-x)/80,(P.y+8-y)/50)<1)vu=true;}
+  S.vu=vu;
+  const n=S.v>1.2?SHOTS-S.shots:0;S.shots=SHOTS;       // le doigt encore sur la gachette en entrant ne compte pas
+  if(tears.some(t=>Math.abs(t.x-S.x)<78&&t.y>S.y-70&&t.y<S.y+26))S.al=1;      // une balle qui les frole : plus de doute
+  S.al+=n*.26+(waves.some(w=>w.boom&&w.t<.1)?1:0);
+  S.pres=d<72;
+  if(vu||S.pres)S.al+=dt/(vu?.55:.7);else if(!n)S.al=Math.max(0,S.al-dt*.4);
+  if(S.al>=1){alertePlanque(S);return;}
+  if((vu||n||S.pres)&&(S.bip=(S.bip||0)-dt)<=0){S.bip=.16;tone(880,.05,'square',.03);}
+  if(d<PLQ_R&&!vu){const a=Math.floor(S.ec/PLQ_T);S.ec+=dt;if(Math.floor(S.ec/PLQ_T)!==a||!S.dit){S.dit=1;tone(210+((a*70)%160),.06,'triangle',.04,-30);}}
+  if(S.ec>=PLQ_T*PLQ_MOTS.length){S.etat=2;S.fin=0;floor.preuve=1;flashWhite=.3;SFX.pickup();
+    banner={n:'Tout est enregistré',d:'Le commandant commencera avec un quart de vie en moins.',t:4};note('L’enregistrement','Le commandant perd un quart de sa vie',8);}}
+function solPlanque(){const S=cur&&cur.pl;if(!S||S.etat===4)return;
+  const k=S.etat===2?clamp(1-(S.fin-1)/2,0,1):S.etat===3?clamp(1-S.fin,0,1):1;
+  ctx.save();ctx.beginPath();ctx.rect(camX,camY,W,H);ctx.clip();
+  if(k>0){ctx.fillStyle='rgba(5,6,24,'+(.46*k).toFixed(3)+')';ctx.fillRect(R.x-60,0,R.w+120,H);
+    // l'aire d'ecoute
+    if(!S.etat){const q=clamp(S.ec/(PLQ_T*PLQ_MOTS.length),0,1);ctx.save();ctx.translate(S.x,S.y+4);ctx.scale(1,.62);ctx.lineWidth=4;ctx.setLineDash([14,10]);ctx.lineDashOffset=-time*12;ctx.strokeStyle='rgba(127,216,255,.55)';ctx.beginPath();ctx.arc(0,0,PLQ_R,0,6.2832);ctx.stroke();
+      ctx.setLineDash([]);ctx.lineWidth=6;ctx.strokeStyle='#7fd8ff';ctx.beginPath();ctx.arc(0,0,PLQ_R,-1.5708,-1.5708+6.2832*q);ctx.stroke();ctx.restore();}
+    ctx.globalCompositeOperation='lighter';
+    for(let i=0;i<2;i++){const[x,y]=faisceau(S,i),c=S.vu&&!S.etat?'255,150,110':'255,240,190';
+      const f=ctx.createLinearGradient(0,-20,0,y);f.addColorStop(0,'rgba('+c+',0)');f.addColorStop(.72,'rgba('+c+','+(.12*k)+')');f.addColorStop(1,'rgba('+c+',0)');ctx.fillStyle=f;
+      const o=R.cx+(x-R.cx)*.7;ctx.beginPath();ctx.moveTo(o-8,-20);ctx.lineTo(o+8,-20);ctx.lineTo(x+92,y);ctx.lineTo(x-92,y);ctx.fill();
+      ctx.save();ctx.translate(x,y);ctx.scale(1,.62);const g=ctx.createRadialGradient(0,0,20,0,0,94);g.addColorStop(0,'rgba('+c+','+(.62*k)+')');g.addColorStop(.82,'rgba('+c+','+(.40*k)+')');g.addColorStop(1,'rgba('+c+',0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,94,0,6.2832);ctx.fill();ctx.restore();}}
+  if(S.etat===3){ctx.globalCompositeOperation='lighter';for(const i of[0,1])if((Math.floor(time*5)%2)===i){const x=S.x+S.dir*178+(i?40:-40),y=R.y+90,g=ctx.createRadialGradient(x,y,10,x,y,230);g.addColorStop(0,i?'rgba(60,90,255,.5)':'rgba(255,40,50,.5)');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(x-230,y-230,460,460);}}
+  ctx.restore();}
+function dessinePlanque(){const S=cur.pl;          // la mallette, et les deux hommes tant qu'ils ne se battent pas
+  const X=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x/2)*2,Math.round(y/2)*2,w,h);};
+  if(!S.don){const q=.5+.5*Math.sin(time*3);shadow(S.x,S.y+4,15);X(S.x-16,S.y-20,32,24,'#120c12');X(S.x-14,S.y-18,28,20,'#3a3f4a');X(S.x-14,S.y-18,28,4,'#5a616e');X(S.x-6,S.y-26,12,6,'#120c12');X(S.x-4,S.y-24,8,4,'#3a3f4a');
+    X(S.x-14,S.y-9,28,3,q>.5?'#c98aff':'#8a4ad0');ctx.save();ctx.globalCompositeOperation='lighter';const g=ctx.createRadialGradient(S.x,S.y-8,4,S.x,S.y-8,46);g.addColorStop(0,'rgba(180,90,255,'+(.22+.16*q)+')');g.addColorStop(1,'rgba(180,90,255,0)');ctx.fillStyle=g;ctx.fillRect(S.x-46,S.y-54,92,92);ctx.restore();}
+  if(S.etat===0||(S.etat===2&&S.pas<270)){const al=S.etat===2?clamp(1-(S.pas-150)/110,0,1):1;
+    for(const[k,o,r]of[['policier2',-46,15],['came',46,14]]){const part=S.pas>0,vx=part?S.dir:(o<0?1:-1),x=S.x+o+S.dir*S.pas,y=S.y+(part?Math.min(40,S.pas*.3):0);
+      const f=CREA.r[k+'_marcheC'+(part?Math.floor(S.pas/16)%4:0)];if(!f)continue;const z=(CREA.sc&&CREA.sc[k])||1,w=f[2]*PX/CREA.ech*z,h=f[3]*PX/CREA.ech*z;
+      ctx.save();ctx.globalAlpha=al;shadow(x,y,r);ctx.imageSmoothingEnabled=true;ctx.translate(Math.round(x/2)*2,Math.round((y+r*.9+(part?0:Math.sin(time*2+o)*1))/2)*2);ctx.scale(vx<0?-1:1,1);ctx.drawImage(CREI,f[0],f[1],f[2],f[3],-w/2,-h,w,h);ctx.restore();}}}
+function motsPlanque(){const S=cur&&cur.pl;if(!S||S.etat===4||S.etat===3)return;
+  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+  const bulle=(t,x,y,co,bo)=>{ctx.font=TAPE('15');const w=ctx.measureText(t).width+18;x=clamp(x,camX+w/2+6,camX+W-w/2-6);ctx.fillStyle='rgba(8,5,10,.9)';ctx.fillRect(x-w/2,y-13,w,26);ctx.strokeStyle=bo;ctx.lineWidth=2;ctx.strokeRect(x-w/2,y-13,w,26);ctx.fillStyle=co;ctx.fillText(t,x,y+1);};
+  const d=Math.hypot(P.x-S.x,P.y-S.y),i=Math.min(PLQ_MOTS.length-1,Math.floor(S.ec/PLQ_T)),[q,m]=PLQ_MOTS[i],y=Math.max(R.y-52,S.y-92);
+  if(S.etat===2){if(S.fin<1.3)bulle('« On bouge. »',S.x-46,y,'#dfeaff','#7fa8ff');}
+  else if(S.al>.12){for(const o of[-46,46]){ctx.font=TITRE('600 30');ctx.lineWidth=6;ctx.strokeStyle='#0a060a';ctx.strokeText('?',S.x+o,y);ctx.fillStyle=S.al>.6?'#ff5a4a':'#ffd23a';ctx.fillText('?',S.x+o,y);}}
+  else if(d<PLQ_R)bulle(m,S.x+(q?46:-46),y,'#fff2dc',q?'#c98aff':'#7fa8ff');
+  else if(Math.floor(time*1.2)%3)bulle('…',S.x+(Math.floor(time*.6)%2?46:-46),y,'#fff2dc','#8a8090');
+  // la jauge d'alerte au-dessus de ta tete : elle dit pourquoi, pas seulement combien
+  if(!S.etat&&S.al>0){const x=P.x,z=P.y-78;ctx.fillStyle='rgba(8,5,10,.9)';ctx.fillRect(x-28,z,56,10);ctx.fillStyle=S.al>.6?'#ff5a4a':'#ffd23a';ctx.fillRect(x-26,z+2,52*clamp(S.al,0,1),6);
+    ctx.font=TITRE('600 14');ctx.lineWidth=4;ctx.strokeStyle='#0a060a';const t=S.vu?'LUMIÈRE':S.pres?'TROP PRÈS':'BRUIT';ctx.strokeText(t,x,z-9);ctx.fillText(t,x,z-9);}
   ctx.restore();}
 /* ---------- MISSION : LE SURVIVANT ----------
    Facultative, en 3B. Quelqu'un se cache au bout d'un couloir : le personnage
@@ -3358,7 +3444,7 @@ function mk(type,x,y){
      pas eu de chance aux objets vidait dix a treize secondes sur chaque ennemi. */
   if(!grand&&!e.decoy&&!(e.gen&&e.gen.racine)){const L=levelOf(roomNum);
     e.hp=Math.min(e.hp,dpsActuel()*(4.6+.35*L)*(e.gen&&e.gen.hp>45?1.7:1));}
-  e.max=e.hp;return e;
+  e.max=e.hp;if(type==='boss'&&floor&&floor.preuve)e.hp*=PREUVE;return e;
 }
 function spawnWave(wi){
   if(cur&&cur.edRoom){
@@ -3386,7 +3472,7 @@ function spawnWave(wi){
       libres.push([px,py]);}
     const ch=libres.length?pick(libres):placeLibre(165);
     let x=ch[0],y=ch[1];
-    if(t==='boss'||t==='miniboss'){x=R.cx;y=R.y+120;{const D=BOSSDEF[LEVELS[levelOf(roomNum)][t==='boss'?'boss':'mini']];banner={n:D.name,d:D.sub,t:3};}SFX.charge();}
+    if(t==='boss'||t==='miniboss'){x=R.cx;y=R.y+120;{const D=BOSSDEF[LEVELS[levelOf(roomNum)][t==='boss'?'boss':'mini']];banner={n:D.name,d:t==='boss'&&floor.preuve?'Il a entendu l’enregistrement. Il transpire.':D.sub,t:3};}SFX.charge();}
     const t0=.7+i*.1;spawnQ.push({type:t,x,y,t:t0,t0});
   });
 }
@@ -4223,7 +4309,7 @@ function update(dt){
     if(b){const a=Math.atan2((b.boss?b.hcy:b.y-10)-ky,b.x-kx);tears.push({x:kx,y:ky+20,vx:Math.cos(a)*360,vy:Math.sin(a)*360,age:0,life:1,z:20,dmg:stats.dmg*.6,r:5,bounce:0,ally:1});P.skCd=.6;}}}
   for(let i=drips.length-1;i>=0;i--){const d=drips[i];d.t+=dt;if(d.t<0)continue;d.x+=d.vx*dt;d.y+=d.vy*dt;d.vz-=520*dt;d.z+=d.vz*dt;
     if(d.z<=0){dctx.fillStyle=d.c;dctx.globalAlpha=.55;dctx.fillRect(Math.round(d.x/2)*2,Math.round(d.y/2)*2,2,2);dctx.globalAlpha=1;drips.splice(i,1);}}
-  updAxes(dt);updBombes(dt);updDecor(dt);updAux(dt);updArms(dt);updParts(dt);updFx(dt);for(let i=stuck.length-1;i>=0;i--)if((stuck[i].l-=dt)<=0)stuck.splice(i,1);
+  updAxes(dt);updBombes(dt);updDecor(dt);majPlanque(dt);updAux(dt);updArms(dt);updParts(dt);updFx(dt);for(let i=stuck.length-1;i>=0;i--)if((stuck[i].l-=dt)<=0)stuck.splice(i,1);
   flashRed=Math.max(0,flashRed-dt);flashWhite=Math.max(0,flashWhite-dt*1.5);fade=Math.max(0,fade-dt);
   for(let i=impacts.length-1;i>=0;i--){const o=impacts[i];o.t+=dt;if(o.t>=IMP_D)impacts.splice(i,1);}
   for(let i=agonies.length-1;i>=0;i--){
@@ -6013,7 +6099,7 @@ function drawDoors(){
   for(const[sd,nb]of Object.entries(cur.n)){const d=DRS[sd],v=sd==='t'||sd==='b';
     if(!d)continue;
     const teinte=nb.type==='boss'?'220,30,44':nb.type==='treasure'?'242,201,76':nb.type==='shop'?'255,120,140':
-                 nb.type==='mini'?'255,138,42':'255,214,150';
+                 nb.type==='mini'?'255,138,42':nb.type==='planque'?'127,216,255':'255,214,150';
     // la lueur part du passage et s'eteint vers la salle
     const s0=sd==='t'?d.y:sd==='b'?d.y+d.h:sd==='l'?d.x:d.x+d.w,
           s1=sd==='t'?d.y+d.h:sd==='b'?d.y:sd==='l'?d.x+d.w:d.x;
@@ -6107,7 +6193,7 @@ function render(){
     }
   }
   if(state==='play'&&floorL===0&&cur&&cur.type==='start'&&!isTouch&&!MM)aideSol();
-  drawDoors();if(state==='play')solDecor();
+  drawDoors();if(state==='play')solPlanque();if(state==='play')solDecor();
   if(state==='title'){for(const p of props)drawProp(p);ctx.restore();ctx=hctx;drawTitle();ctx=gctx;return;}
   for(const pl of pills){const y=pl.y+Math.round(Math.sin(pl.t*4)*1)*2,c=PILLS[pl.k].c,sh=PILLS[pl.k].shape;
     if(sh==='heart'){heart(pl.x,y-4,8,Math.floor(pl.t*3)%2?2:1);continue;}
@@ -6235,11 +6321,13 @@ function render(){
   for(const p of props)if(!p.obst&&!(p.salle&&!p.salle.seen))list.push({y:p.y,f:()=>drawProp(p)});
   {const dp=P.rollT>0?drawPlayerRoll:drawPlayer,ft=trTeinte();
    list.push({y:P.y+P.r,f:ft?()=>{ctx.save();ctx.filter=ft;dp();ctx.restore();}:dp});}
+  if(cur&&cur.pl&&state==='play')list.push({y:cur.pl.y+4,f:dessinePlanque});
   if(floor&&floor.surv&&state==='play'&&!(floor.surv.etat===2&&floor.surv.fin>2.6))list.push({y:floor.surv.etat===3?floor.surv.y-20:floor.surv.y+P.r-1,f:dessineSurv});
   list.sort((a,b)=>a.y-b.y);for(const o of list)o.f();
   if(floor&&floor.gene)motGene();
   if(floor&&floor.casiers&&state==='play')motsCasiers();
   if(floor&&floor.surv&&state==='play')motsSurv();
+  if(cur&&cur.pl&&state==='play')motsPlanque();
   // le boss vaincu s'efface : la planche de depart joue toute seule
   for(const d of disparitions){
     const f=apparCadre(d.a,'d',d.t/DISP_D);if(!f)continue;
@@ -6928,7 +7016,7 @@ function drawHUD(){
         if(dx){const mx=x+(dx>0?cw-1:1);ctx.moveTo(mx,y+ch/2);ctx.lineTo(mx+dx*2,y+ch/2);}
         else{const my=y+(dy>0?ch-1:1);ctx.moveTo(x+cw/2,my);ctx.lineTo(x+cw/2,my+dy*2);}
         ctx.stroke();}
-      const ic=r.type==='boss'?'#ff2a3a':r.type==='treasure'?'#f2c94c':r.type==='mini'?'#ff8a2a':r.type==='shop'?'#ff8a9a':r.type==='challenge'?'#b44cff':null;
+      const ic=r.type==='boss'?'#ff2a3a':r.type==='treasure'?'#f2c94c':r.type==='mini'?'#ff8a2a':r.type==='shop'?'#ff8a9a':r.type==='challenge'?'#b44cff':r.type==='planque'?'#7fd8ff':null;
       if(ic){ctx.fillStyle=ic;ctx.fillRect(x+cw/2-3,y+ch/2-3,6,6);
         ctx.strokeStyle='rgba(10,6,14,.8)';ctx.lineWidth=1;ctx.strokeRect(x+cw/2-3.5,y+ch/2-3.5,7,7);}}
     ctx.restore();}
@@ -7001,6 +7089,7 @@ function hudSuivi(y0){
   const reste=roomAlive()+roomQ()+((cur&&cur.queue)?cur.queue.length:0),B=enemies.find(e=>e.boss);
   const GN=floor&&floor.gene;
   if(GN&&GN.dans&&GN.etat===1){a='GÉNÉRATEUR '+Math.round(100*GN.t/GENE_T)+' %';b='tiens le cercle';col='#ffc94a';}
+  else if(cur&&cur.pl&&!cur.pl.etat){a='PLANQUE · '+Math.round(100*clamp(cur.pl.ec/(PLQ_T*PLQ_MOTS.length),0,1))+' %';b=cur.pl.al>0?'on te cherche':'écoute depuis le cercle';col=cur.pl.al>0?'#ff8a70':'#7fd8ff';}
   else if(floor&&floor.surv&&floor.surv.etat===1&&cur===floor.K){a='ESCORTE · '+floor.surv.pv+'/'+SURV_PV;b='porte d’entrée, au sud';col='#8ce055';}
   else if(floor&&floor.breche&&floor.breche.etat===1&&cur===floor.K&&Math.hypot(P.x-floor.breche.x,P.y-floor.breche.y)<560){const n=enemies.filter(e=>e.gen&&e.gen.racine).length;a='BRÈCHE OUVERTE';b=n+(n>1?' racines à couper':' racine à couper');col='#ff8a70';}
   else if(!doorsOpen){
@@ -8953,7 +9042,7 @@ stats={maxHp:6};enemies=[];tears=[];eproj=[];parts=[];spawnQ=[];doorsOpen=false;
 window.__ld={ledge(x,y){return onLedge(x,y)},
 plan(){const F=floor;return F&&F.plan?{nom:F.plan,box:F.box,cur:cur&&cur.id,ouvert:doorsOpen,hall:F.hall,n:cleared0,murs:F.murs.map(m=>m.col),meubles:props.map(p=>p.col),
   salles:F.list.map(r=>({id:r.id,type:r.type,w:r.w,vue:r.seen,ok:r.cleared})),portes:F.portes.map(d=>({c:d.c,a:d.a,b:d.b,o:d.o,ver:d.ver}))}:null;},
-ici(){return[P.x,P.y];},large(){return SW;},pvDe(k){return mk(k,0,0).hp;},surv(){const S=floor&&floor.surv;return S&&{x:S.x,y:S.y,sx:S.sx,sy:S.sy,etat:S.etat,pv:S.pv,emb:S.emb,tr:S.tr.length,item:!!item};},casse(){return props.filter(p=>CASSE[cleProp(p)]).map(p=>({k:cleProp(p),x:Math.round(p.art?(p.art.x0+p.art.x1)/2:p.x),y:Math.round(p.art?p.art.y1:p.y),salle:p.salle&&floor.list.indexOf(p.salle)}));},
+ici(){return[P.x,P.y];},large(){return SW;},planque(){const S=cur&&cur.pl;return S&&{x:S.x,y:S.y,dir:S.dir,etat:S.etat,ec:S.ec,al:S.al,vu:S.vu,pres:!!S.pres,sp:[faisceau(S,0),faisceau(S,1)],preuve:floor.preuve||0,item:!!item,ouvert:doorsOpen,R:[R.x,R.y,R.r,R.b]};},pvDe(k){return mk(k,0,0).hp;},surv(){const S=floor&&floor.surv;return S&&{x:S.x,y:S.y,sx:S.sx,sy:S.sy,etat:S.etat,pv:S.pv,emb:S.emb,tr:S.tr.length,item:!!item};},casse(){return props.filter(p=>CASSE[cleProp(p)]).map(p=>({k:cleProp(p),x:Math.round(p.art?(p.art.x0+p.art.x1)/2:p.x),y:Math.round(p.art?p.art.y1:p.y),salle:p.salle&&floor.list.indexOf(p.salle)}));},
  cadre(){return{x:R.x,y:R.y,r:R.r,b:R.b,cx:R.cx,cy:R.cy,large:SW,portes:Object.keys(cur.n||{}),obs:props.filter(p=>!p.deco).map(p=>p.col)};},charge(){return{larmes:tears.length,balles:eproj.length,parts:parts.length,bombes:bombes.length,mines:mines.length,vagues:waves.length,armes:P.arms,objets:owned.map(i=>ITEMS[i].n).join()};},monstres(){return enemies.map(e=>({x:e.x,y:e.y,r:e.r,t:e.type,boss:!!e.boss,K:!!(e.room&&e.room.type==='corridor'),mur:floor.plan&&!e.boss&&!(e.gen&&e.gen.fly)?!!murA(e.x,e.y,0):false}));},
 detail(){return enemies.map(e=>({t:e.type,k:e.def&&e.def.img,x:Math.round(e.x),y:Math.round(e.y),z:Math.round(e.z||0),hp:Math.round(e.hp),max:Math.round(e.max),inv:e.inv,st:e.state,m:e.mode,al:e.al,ici:!e.room||e.room===cur}));},tue(){for(const e of enemies.slice())if(!e.inv||e.boss){e.hp=0;killEnemy(e);}return enemies.length;},etals(){return wares.map(w=>[w.x,w.y]);},
 artNom(){const A=ROOMS[(cur&&cur.artI!==undefined)?cur.artI:-1];return A&&A.name;},

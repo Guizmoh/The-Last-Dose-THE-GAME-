@@ -14,3 +14,5 @@ Chacun se lance avec `node tools/essais/<nom>.js` (il faut Playwright et Chromiu
 | `dureesbire.js <n> [niveaux]` | secondes de tir par sbire, sur des équipements tirés au hasard |
 | `casse.js` | casse tout le décor cassable de chaque étage |
 | `divers.js` · `reprise.js` | éditeur, images par seconde, passage d'étage, mort, rejouer, reprise |
+| `planque.js` · `bruit.js` · `porteplq.js` | 1B : écoute réussie ou repérée, tirs entendus, alerte depuis une embrasure |
+| `ecoute.js n` | taux de réussite de l'écoute par un robot prudent |
